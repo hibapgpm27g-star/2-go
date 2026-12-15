@@ -1,0 +1,6 @@
+{
+  "name": "TWO/GO — Dual-Ended Fragrance",
+  "description": "Two scents. Zero limits. Explore two sides of you with TWO/GO capsule dual-ended perfumes, interactive 3D bottle experience, and scent quiz.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
