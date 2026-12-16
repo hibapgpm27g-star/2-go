@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Search, SlidersHorizontal } from "lucide-react";
 import { PRODUCTS, formatPrice } from "../data/products";
 import { AppRoute, CollectionType, FragranceFamily, Product } from "../types";
 import { ProductBottleArt } from "../components/ProductBottleArt";
-import { trackEvent } from "../utils/analytics";
+import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface ShopPageProps {
   initialCollection?: CollectionType | "all";
@@ -66,21 +66,25 @@ export function ShopPage({
     });
   }, [collection, family, onlyWishlist, sortBy, searchQuery, wishlist]);
 
+  const lastListSignatureRef = useRef<string | null>(null);
+
   useEffect(() => {
+    const signature = `${collection}|${family}|${sortBy}|${onlyWishlist}|${searchQuery.trim()}|${filteredProducts
+      .map((p) => p.id)
+      .join(",")}`;
+    if (lastListSignatureRef.current === signature) return;
+    lastListSignatureRef.current = signature;
+
     trackEvent("view_item_list", {
       item_list_name: collection === "all" ? "All 2/GO Capsules" : `${collection} Collection`,
-      items: filteredProducts.map((p) => ({
-        item_id: p.id,
-        item_name: p.name,
-        price: p.price,
-      })),
+      items: filteredProducts.map((p, idx) => ({ ...toGa4Item(p, 1), index: idx + 1 })),
     });
-  }, [collection, family, filteredProducts]);
+  }, [collection, family, sortBy, onlyWishlist, searchQuery, filteredProducts]);
 
   const handleSelectProduct = (product: Product) => {
     trackEvent("select_item", {
       item_list_name: "Shop Catalog",
-      items: [{ item_id: product.id, item_name: product.name, price: product.price }],
+      items: [toGa4Item(product, 1)],
     });
     onNavigate({ page: "product", slug: product.slug });
   };

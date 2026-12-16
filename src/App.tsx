@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { AppRoute, CartItem, OrderRecord } from "./types";
-import { getProductById } from "./data/products";
-import { initGa4Script, trackEvent } from "./utils/analytics";
+import { getProductById, getProductBySlug } from "./data/products";
+import {
+  initGa4Script,
+  trackAddToCart,
+  trackPageView,
+  trackRemoveFromCart,
+} from "./utils/analytics";
 import { Navbar } from "./components/Navbar";
 import { Footer } from "./components/Footer";
 import { CartDrawer } from "./components/CartDrawer";
@@ -69,6 +74,37 @@ function parseHashToRoute(hash: string): AppRoute {
   if (head === "about") return { page: "about" };
   if (head === "faq") return { page: "faq" };
   return { page: "home" };
+}
+
+function getRoutePageTitle(route: AppRoute): string {
+  switch (route.page) {
+    case "home":
+      return "2/GO — Two Scents. Zero Limits.";
+    case "shop":
+      if (route.collection === "women") return "2/GO — The Her Edit";
+      if (route.collection === "men") return "2/GO — The Him Edit";
+      return "2/GO — Shop All 8 Capsules";
+    case "product": {
+      const product = getProductBySlug(route.slug);
+      return product ? `2/GO — ${product.name}` : "2/GO — Dual Perfume";
+    }
+    case "studio": {
+      const product = route.slug ? getProductBySlug(route.slug) : undefined;
+      return product ? `2/GO — 3D Studio · ${product.name}` : "2/GO — 3D Capsule Studio";
+    }
+    case "quiz":
+      return "2/GO — Scent Quiz";
+    case "cart":
+      return "2/GO — Shopping Bag";
+    case "checkout":
+      return "2/GO — Checkout";
+    case "confirmation":
+      return "2/GO — Order Confirmation";
+    case "about":
+      return "2/GO — About";
+    case "faq":
+      return "2/GO — FAQ & Contact";
+  }
 }
 
 export default function App() {
@@ -143,13 +179,11 @@ export default function App() {
     }
   }, [wishlist]);
 
-  // Track GA4 page_view on route change
+  // Track GA4 page_view on initial load and client-side navigation (deduplicated)
   useEffect(() => {
-    trackEvent("page_view", {
-      page_title: `2/GO — ${route.page}`,
-      page_location: window.location.href,
-      page_path: routeToHash(route),
-    });
+    const pageTitle = getRoutePageTitle(route);
+    document.title = pageTitle;
+    trackPageView(routeToHash(route), pageTitle);
   }, [route]);
 
   const navigate = (next: AppRoute) => {
@@ -183,18 +217,7 @@ export default function App() {
       return [...prev, { productId, quantity: qty }];
     });
 
-    trackEvent("add_to_cart", {
-      value: product.price * qty,
-      items: [
-        {
-          item_id: product.id,
-          item_name: product.name,
-          item_category: product.collection,
-          price: product.price,
-          quantity: qty,
-        },
-      ],
-    });
+    trackAddToCart(product, qty);
 
     triggerToast(`Added ${product.name} to your bag`);
     if (openDrawer) setCartDrawerOpen(true);
@@ -210,9 +233,23 @@ export default function App() {
       handleRemoveItem(productId);
       return;
     }
+
+    const clampedQty = Math.min(20, qty);
+    const existing = cart.find((item) => item.productId === productId);
+    const product = getProductById(productId);
+
     setCart((prev) =>
-      prev.map((item) => (item.productId === productId ? { ...item, quantity: Math.min(20, qty) } : item))
+      prev.map((item) => (item.productId === productId ? { ...item, quantity: clampedQty } : item))
     );
+
+    if (product && existing) {
+      const delta = clampedQty - existing.quantity;
+      if (delta > 0) {
+        trackAddToCart(product, delta);
+      } else if (delta < 0) {
+        trackRemoveFromCart(product, Math.abs(delta));
+      }
+    }
   };
 
   const handleRemoveItem = (productId: string) => {
@@ -221,17 +258,7 @@ export default function App() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
 
     if (product && existing) {
-      trackEvent("remove_from_cart", {
-        value: product.price * existing.quantity,
-        items: [
-          {
-            item_id: product.id,
-            item_name: product.name,
-            price: product.price,
-            quantity: existing.quantity,
-          },
-        ],
-      });
+      trackRemoveFromCart(product, existing.quantity);
     }
   };
 

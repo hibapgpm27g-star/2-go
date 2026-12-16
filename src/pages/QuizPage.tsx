@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, RefreshCw, Sparkles } from "lucide-react";
 import { QUIZ_QUESTIONS, QuizOption, QuizResultMatch, calculateQuizResult } from "../data/quiz";
 import { formatPrice } from "../data/products";
 import { AppRoute } from "../types";
 import { ProductBottleArt } from "../components/ProductBottleArt";
-import { trackEvent } from "../utils/analytics";
+import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface QuizPageProps {
   onAddToCart: (productId: string, qty?: number) => void;
@@ -152,9 +152,17 @@ export function QuizPage({ onAddToCart, onNavigate }: QuizPageProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResultMatch | null>(null);
   const [showRunnerUp, setShowRunnerUp] = useState(false);
+  const hasTrackedStartRef = useRef(false);
+  const attemptIdRef = useRef(1);
+  const trackedRecommendationsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    trackEvent("quiz_started", { quiz_name: "2/GO Scent Quiz" });
+    if (hasTrackedStartRef.current) return;
+    hasTrackedStartRef.current = true;
+    trackEvent("quiz_started", {
+      quiz_name: "2/GO Scent Quiz",
+      is_retake: false,
+    });
   }, []);
 
   const currentQ = QUIZ_QUESTIONS[stepIndex];
@@ -170,6 +178,26 @@ export function QuizPage({ onAddToCart, onNavigate }: QuizPageProps) {
     });
   };
 
+  const trackRecommendationView = (
+    prod: QuizResultMatch["primary"],
+    rank: "primary" | "runner_up"
+  ) => {
+    const dedupeKey = `${attemptIdRef.current}:${rank}:${prod.id}`;
+    if (trackedRecommendationsRef.current.has(dedupeKey)) return;
+    trackedRecommendationsRef.current.add(dedupeKey);
+
+    trackEvent("quiz_result_viewed", {
+      quiz_name: "2/GO Scent Quiz",
+      recommendation_rank: rank,
+      product_id: prod.id,
+      product_name: prod.name,
+      pairing: prod.pairingLabel,
+      currency: "INR",
+      value: prod.price,
+      items: [toGa4Item(prod, 1)],
+    });
+  };
+
   const handleNext = () => {
     if (!selectedForCurrent) return;
     if (stepIndex < QUIZ_QUESTIONS.length - 1) {
@@ -179,14 +207,13 @@ export function QuizPage({ onAddToCart, onNavigate }: QuizPageProps) {
       setResult(match);
       setShowRunnerUp(false);
       trackEvent("quiz_completed", {
+        quiz_name: "2/GO Scent Quiz",
         matched_product_id: match.primary.id,
         matched_product_name: match.primary.name,
+        runner_up_product_id: match.runnerUp.id,
+        runner_up_product_name: match.runnerUp.name,
       });
-      trackEvent("quiz_result_viewed", {
-        product_id: match.primary.id,
-        product_name: match.primary.name,
-        price: match.primary.price,
-      });
+      trackRecommendationView(match.primary, "primary");
     }
   };
 
@@ -195,14 +222,24 @@ export function QuizPage({ onAddToCart, onNavigate }: QuizPageProps) {
   };
 
   const handleRetake = () => {
+    attemptIdRef.current += 1;
+    trackedRecommendationsRef.current.clear();
     setAnswers({});
     setStepIndex(0);
     setResult(null);
     setShowRunnerUp(false);
-    trackEvent("quiz_started", { quiz_name: "2/GO Scent Quiz (Retake)" });
+    trackEvent("quiz_started", {
+      quiz_name: "2/GO Scent Quiz",
+      is_retake: true,
+    });
   };
 
   const displayedProduct = result ? (showRunnerUp ? result.runnerUp : result.primary) : null;
+
+  useEffect(() => {
+    if (!result || !displayedProduct) return;
+    trackRecommendationView(displayedProduct, showRunnerUp ? "runner_up" : "primary");
+  }, [result, showRunnerUp, displayedProduct]);
 
   return (
     <div className="min-h-screen bg-[linear-gradient(155deg,#7026F5_0%,#5B21B6_55%,#0E7490_100%)] px-4 py-10 sm:px-6 lg:py-14">

@@ -63,7 +63,7 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
   const mountRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedId, setSelectedId] = useState<string>("wild-card");
-  const [heroMode, setHeroMode] = useState<"boomerang" | "film">("boomerang");
+  const [heroMode, setHeroMode] = useState<"boomerang" | "film">("film");
   const [inView, setInView] = useState(true);
   const [paused, setPaused] = useState(false);
   const [phaseLabel, setPhaseLabel] = useState<"COMING" | "SPRAYING" | "GOING" | "RETURNING">("COMING");
@@ -367,13 +367,13 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
         if (t < 1.2) {
           nextLabel = "COMING";
           const p = THREE.MathUtils.smoothstep(t, 0, 1.2);
-          bottleZ = THREE.MathUtils.lerp(-2.4, 0.72, p);
+          bottleZ = THREE.MathUtils.lerp(-2.4, 0.15, p);
           bottleX = THREE.MathUtils.lerp(-0.45, 0, p);
           rotY = THREE.MathUtils.lerp(-1.1, -0.08, p);
           rotX = THREE.MathUtils.lerp(0.02, 0.06, p);
         } else if (t < 3.1) {
           nextLabel = "SPRAYING";
-          bottleZ = 0.72;
+          bottleZ = 0.15;
           bottleX = 0;
           rotY = -0.08;
           rotX = 0.06;
@@ -410,7 +410,7 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
         } else if (t < 4.35) {
           nextLabel = "GOING";
           const p = THREE.MathUtils.smoothstep(t, 3.1, 4.35);
-          bottleZ = THREE.MathUtils.lerp(0.72, -2.2, p);
+          bottleZ = THREE.MathUtils.lerp(0.15, -2.2, p);
           bottleX = THREE.MathUtils.lerp(0, 0.42, p);
           rotY = THREE.MathUtils.lerp(-0.08, Math.PI * 1.6, p);
           rotZ = Math.sin(p * Math.PI) * 0.25;
@@ -529,22 +529,26 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
           stateRef.current.paused = false;
           stateRef.current.loopTime = 1.25;
         }}
-        title="Double-click to spray"
         className={`absolute inset-0 z-10 h-full w-full cursor-pointer ${
           heroMode === "film" ? "hidden" : "block"
         }`}
       />
 
-      {/* Campaign Film Mode */}
+      {/* Campaign Film Mode (Full-Bleed Hero Stage Video) */}
       {heroMode === "film" && (
-        <div className="relative z-10 flex h-full min-h-[420px] md:min-h-[540px] items-center justify-center p-4 pb-16">
+        <div className="absolute inset-0 z-10 overflow-hidden bg-[radial-gradient(circle_at_50%_45%,#FF9442_0%,#C0329E_46%,#240938_100%)]">
           <video
-            src="/assets/aistudio/gemini_generated_video_3a0aff81_4f193f1b.mp4"
+            src="/assets/aistudio/gemini_generated_video_4c6b4e1b_bf90fbe7.mp4"
             autoPlay
             loop
             muted
             playsInline
-            className="h-[380px] sm:h-[440px] w-auto border-[3px] border-[#111111] object-cover shadow-[6px_6px_0px_#D7FF43]"
+            preload="auto"
+            className="h-full w-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#111111]/45 via-transparent to-transparent"
           />
         </div>
       )}
@@ -563,7 +567,9 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
       {/* Top-Left Live Boomerang Readout + Mode Switcher */}
       <div className="absolute left-4 top-4 z-20 flex flex-wrap items-center gap-2">
         <span className="pointer-events-none border-2 border-[#111111] bg-[#FFFDF5] px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#111111] shadow-[3px_3px_0px_#111111]">
-          {heroMode === "film" ? "CAMPAIGN FILM" : `${activeProduct.name} · ${phaseLabel}`}
+          {heroMode === "film"
+            ? "THE WILD CARD · CAMPAIGN FILM"
+            : `${activeProduct.name} · ${phaseLabel}`}
         </span>
         <button
           type="button"
@@ -573,7 +579,7 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
           {heroMode === "boomerang" ? (
             <>
               <Film className="h-3 w-3" />
-              <span>WATCH FILM</span>
+              <span>CAMPAIGN FILM</span>
             </>
           ) : (
             <>

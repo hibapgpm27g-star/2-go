@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { CheckCircle2, PackageCheck, Sparkles } from "lucide-react";
 import { AppRoute, OrderRecord } from "../types";
 import { formatPrice } from "../data/products";
+import { trackConfirmedPurchase } from "../utils/analytics";
 
 interface OrderConfirmationPageProps {
   order: OrderRecord | null;
@@ -8,6 +10,12 @@ interface OrderConfirmationPageProps {
 }
 
 export function OrderConfirmationPage({ order, onNavigate }: OrderConfirmationPageProps) {
+  useEffect(() => {
+    if (order) {
+      trackConfirmedPurchase(order);
+    }
+  }, [order]);
+
   if (!order) {
     return (
       <div className="min-h-screen bg-[linear-gradient(155deg,#A8E8ED_0%,#7026F5_100%)] px-4 py-16 text-center">

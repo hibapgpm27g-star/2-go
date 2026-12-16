@@ -1,29 +1,97 @@
 import { useEffect, useRef } from "react";
 
-interface ScentBubble {
+type ParticleKind = "mist" | "drop";
+
+interface PerfumeParticle {
+  kind: ParticleKind;
   x: number;
   y: number;
   vx: number;
   vy: number;
-  radius: number;
+  size: number;
+  endSize: number;
   age: number;
   life: number;
-  wobblePhase: number;
-  wobbleAmp: number;
-  fillHex: string;
-  glossy: boolean;
+  gravity: number;
+  dragRate: number;
+  baseAlpha: number;
+  spriteIdx: number;
 }
 
-const BUBBLE_COLORS = [
-  "#F72585", // Electric Pink
-  "#D7FF43", // Neon Lime
-  "#7026F5", // Electric Purple
-  "#A8E8ED", // Aqua
-  "#FF6B1A", // Orange
-  "#F6CADB", // Baby Pink
+const PERFUME_COLORS = [
+  "#F72585", // Electric Hot Pink
+  "#FF6EB4", // Luminous Rose Mist
+  "#FF8A47", // Sunset Peach
+  "#9D4EDD", // Electric Lilac
+  "#38D9E8", // Fresh Aqua
 ];
 
-const MAX_BUBBLES = 95;
+const MAX_PARTICLES = 110;
+
+function hexToRgb(hex: string): string {
+  const clean = hex.replace("#", "");
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
+function createMistStamp(hex: string): HTMLCanvasElement {
+  const size = 96;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d")!;
+  const rgb = hexToRgb(hex);
+  const half = size * 0.5;
+  const g = ctx.createRadialGradient(half, half, 0, half, half, half);
+  g.addColorStop(0, `rgba(${rgb}, 0.55)`);
+  g.addColorStop(0.42, `rgba(${rgb}, 0.24)`);
+  g.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(half, half, half, 0, Math.PI * 2);
+  ctx.fill();
+  return c;
+}
+
+function createDropStamp(hex: string): HTMLCanvasElement {
+  const size = 40;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d")!;
+  const rgb = hexToRgb(hex);
+  const half = size * 0.5;
+  const r = size * 0.34;
+
+  // Soft outer color halo
+  const halo = ctx.createRadialGradient(half, half, r * 0.4, half, half, half);
+  halo.addColorStop(0, `rgba(${rgb}, 0.45)`);
+  halo.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(half, half, half, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Translucent glossy liquid droplet sphere
+  const body = ctx.createRadialGradient(half - r * 0.25, half - r * 0.25, r * 0.1, half, half, r);
+  body.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+  body.addColorStop(0.45, `rgba(${rgb}, 0.85)`);
+  body.addColorStop(1, `rgba(${rgb}, 0.96)`);
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(half, half, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp white liquid highlight glint
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.beginPath();
+  ctx.arc(half - r * 0.3, half - r * 0.3, r * 0.24, 0, Math.PI * 2);
+  ctx.fill();
+
+  return c;
+}
 
 export function PerfumeFumesOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -37,21 +105,22 @@ export function PerfumeFumesOverlay() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const bubbles: ScentBubble[] = [];
+    const mistStamps = PERFUME_COLORS.map(createMistStamp);
+    const dropStamps = PERFUME_COLORS.map(createDropStamp);
+    const particles: PerfumeParticle[] = [];
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
 
@@ -60,36 +129,78 @@ export function PerfumeFumesOverlay() {
     let lastEmitX = pointerX;
     let lastEmitY = pointerY;
     let lastScrollY = window.scrollY;
+    let lastScrollAt = 0;
     let colorCursor = 0;
 
     let rafId = 0;
     let running = false;
     let lastTime = performance.now();
 
-    const spawnBubble = (
-      x: number,
-      y: number,
-      vx: number,
-      vy: number,
-      radius: number,
-      life: number
-    ) => {
-      if (bubbles.length >= MAX_BUBBLES) {
-        bubbles.shift();
+    const pushParticle = (p: PerfumeParticle) => {
+      if (particles.length >= MAX_PARTICLES) {
+        particles.shift();
       }
-      bubbles.push({
-        x: x + (Math.random() - 0.5) * 16,
-        y: y + (Math.random() - 0.5) * 16,
-        vx,
-        vy,
-        radius,
-        age: 0,
-        life,
-        wobblePhase: Math.random() * Math.PI * 2,
-        wobbleAmp: 18 + Math.random() * 24,
-        fillHex: BUBBLE_COLORS[colorCursor++ % BUBBLE_COLORS.length],
-        glossy: Math.random() > 0.2,
-      });
+      particles.push(p);
+    };
+
+    const pickSpriteIdx = () => {
+      // Bias toward vibrant pinks (indices 0 & 1) while mixing other scent colors
+      if (Math.random() < 0.58) {
+        return colorCursor++ % 2;
+      }
+      return colorCursor++ % PERFUME_COLORS.length;
+    };
+
+    const emitPerfumeSpritz = (
+      originX: number,
+      originY: number,
+      aimAngle: number,
+      coneArc: number,
+      power: number,
+      mistCount: number,
+      dropCount: number
+    ) => {
+      for (let i = 0; i < mistCount; i++) {
+        const angle = aimAngle + (Math.random() - 0.5) * coneArc;
+        const speed = (32 + Math.random() * 58) * power;
+        const startSize = 18 + Math.random() * 14;
+        pushParticle({
+          kind: "mist",
+          x: originX + (Math.random() - 0.5) * 10,
+          y: originY + (Math.random() - 0.5) * 10,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 14,
+          size: startSize,
+          endSize: startSize + 28 + Math.random() * 22,
+          age: 0,
+          life: 0.45 + Math.random() * 0.3,
+          gravity: -16,
+          dragRate: 3.2,
+          baseAlpha: 0.24,
+          spriteIdx: pickSpriteIdx(),
+        });
+      }
+
+      for (let i = 0; i < dropCount; i++) {
+        const angle = aimAngle + (Math.random() - 0.5) * coneArc * 1.15;
+        const speed = (95 + Math.random() * 165) * power;
+        const dropSize = 5 + Math.random() * 7;
+        pushParticle({
+          kind: "drop",
+          x: originX + (Math.random() - 0.5) * 8,
+          y: originY + (Math.random() - 0.5) * 8,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 22,
+          size: dropSize,
+          endSize: dropSize * 0.72,
+          age: 0,
+          life: 0.38 + Math.random() * 0.3,
+          gravity: 220,
+          dragRate: 2.6,
+          baseAlpha: 0.88,
+          spriteIdx: pickSpriteIdx(),
+        });
+      }
     };
 
     const startLoop = () => {
@@ -104,63 +215,46 @@ export function PerfumeFumesOverlay() {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      ctx.clearRect(0, 0, width, height);
+      // Always clear full physical backing store cleanly to avoid partial-tile trails
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const drag = Math.exp(-2.2 * dt);
-      for (let i = bubbles.length - 1; i >= 0; i--) {
-        const b = bubbles[i];
-        b.age += dt;
-        if (b.age >= b.life) {
-          bubbles.splice(i, 1);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          particles.splice(i, 1);
           continue;
         }
 
-        const k = b.age / b.life;
-        b.vx *= drag;
-        b.vy *= drag;
-        b.vy -= 55 * dt; // Buoyant upward bubble float
+        const k = p.age / p.life;
+        const drag = Math.exp(-p.dragRate * dt);
+        p.vx *= drag;
+        p.vy *= drag;
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
 
-        const wobbleX = Math.sin(b.age * 5.2 + b.wobblePhase) * b.wobbleAmp;
-        b.x += (b.vx + wobbleX) * dt;
-        b.y += b.vy * dt;
+        const fadeIn = Math.min(1, k / 0.12);
+        const fadeOut = Math.pow(1 - k, 1.35);
+        const alpha = p.baseAlpha * fadeIn * fadeOut;
+        if (alpha <= 0.01) continue;
 
-        // Crisp pop-in & quick pop-out bubble curve
-        let scale = 1;
-        let alpha = 0.94;
-        if (k < 0.14) {
-          const t = k / 0.14;
-          scale = 0.35 + t * 0.72;
-        } else if (k > 0.82) {
-          const popT = (k - 0.82) / 0.18;
-          scale = 1 + popT * 0.28;
-          alpha = (1 - popT) * 0.94;
-        }
+        const curSize = p.size + (p.endSize - p.size) * k;
+        const half = curSize * 0.5;
+        const stamp = p.kind === "mist" ? mistStamps[p.spriteIdx] : dropStamps[p.spriteIdx];
 
-        const r = Math.max(1.5, b.radius * scale);
-
-        ctx.save();
         ctx.globalAlpha = alpha;
-
-        // Solid playful bubble fill (no outline)
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = b.fillHex;
-        ctx.fill();
-
-        // Glossy specular bubble shine highlight
-        if (b.glossy && r >= 5) {
-          ctx.beginPath();
-          ctx.arc(b.x - r * 0.32, b.y - r * 0.32, Math.max(1.5, r * 0.25), 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255, 253, 245, 0.85)";
-          ctx.fill();
-        }
-
-        ctx.restore();
+        ctx.drawImage(stamp, p.x - half, p.y - half, curSize, curSize);
       }
+      ctx.globalAlpha = 1;
 
-      if (bubbles.length > 0) {
+      if (particles.length > 0) {
         rafId = requestAnimationFrame(tick);
       } else {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
         running = false;
       }
     };
@@ -172,37 +266,41 @@ export function PerfumeFumesOverlay() {
       const dy = pointerY - lastEmitY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist >= 22) {
-        const speedFactor = Math.min(dist, 65) / 65;
-        spawnBubble(
-          pointerX,
-          pointerY,
-          dx * 0.9 + (Math.random() - 0.5) * 35,
-          dy * 0.45 - 32 - speedFactor * 24,
-          5 + Math.random() * 8 + speedFactor * 4,
-          0.75 + Math.random() * 0.4
-        );
+      if (dist >= 16) {
+        const moveAngle = Math.atan2(dy, dx);
+        const nozzleAngle = moveAngle + Math.PI + (Math.random() - 0.5) * 0.35;
+        const power = 0.65 + Math.min(dist, 70) / 100;
+
+        emitPerfumeSpritz(pointerX, pointerY, nozzleAngle, 1.0, power, 1, 4);
         lastEmitX = pointerX;
         lastEmitY = pointerY;
         startLoop();
       }
     };
 
-    const emitScrollBubbles = (deltaY: number, originX: number, originY: number) => {
-      const dir = deltaY >= 0 ? -1 : 1;
-      const count = Math.min(7, Math.max(3, Math.round(Math.abs(deltaY) / 24)));
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.random() - 0.5) * 1.45;
-        const speed = 55 + Math.random() * 75;
-        spawnBubble(
-          originX + (Math.random() - 0.5) * 48,
-          originY + (Math.random() - 0.5) * 32,
-          Math.sin(angle) * speed * 1.15,
-          dir * Math.cos(angle) * speed - 25,
-          6 + Math.random() * 12,
-          0.85 + Math.random() * 0.45
-        );
-      }
+    const onPointerDown = (e: PointerEvent) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      emitPerfumeSpritz(pointerX, pointerY, -Math.PI * 0.5, 1.45, 1.15, 3, 12);
+      startLoop();
+    };
+
+    const emitScrollSpritz = (deltaY: number, originX: number, originY: number) => {
+      const now = performance.now();
+      if (now - lastScrollAt < 85) return;
+      lastScrollAt = now;
+
+      const aimAngle = deltaY >= 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      const power = 0.8 + Math.min(Math.abs(deltaY), 120) / 200;
+      emitPerfumeSpritz(
+        originX + (Math.random() - 0.5) * 24,
+        originY + (Math.random() - 0.5) * 14,
+        aimAngle,
+        1.5,
+        power,
+        2,
+        8
+      );
       startLoop();
     };
 
@@ -211,20 +309,21 @@ export function PerfumeFumesOverlay() {
         pointerX = e.clientX;
         pointerY = e.clientY;
       }
-      emitScrollBubbles(e.deltaY, pointerX, pointerY);
+      emitScrollSpritz(e.deltaY, pointerX, pointerY);
     };
 
     const onScroll = () => {
       const currentY = window.scrollY;
       const delta = currentY - lastScrollY;
       lastScrollY = currentY;
-      if (Math.abs(delta) > 4) {
-        emitScrollBubbles(delta, pointerX, pointerY);
+      if (Math.abs(delta) > 8) {
+        emitScrollSpritz(delta, pointerX, pointerY);
       }
     };
 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -232,6 +331,7 @@ export function PerfumeFumesOverlay() {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("scroll", onScroll);
     };
@@ -241,7 +341,7 @@ export function PerfumeFumesOverlay() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-[45]"
+      className="pointer-events-none fixed inset-0 z-30 will-change-transform"
     />
   );
 }

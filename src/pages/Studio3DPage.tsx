@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PRODUCTS, formatPrice, getProductBySlug } from "../data/products";
 import { AppRoute } from "../types";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
+import { trackProductView } from "../utils/analytics";
 
 interface Studio3DPageProps {
   initialSlug?: string;
@@ -16,6 +17,7 @@ export function Studio3DPage({
 }: Studio3DPageProps) {
   const [selectedSlug, setSelectedSlug] = useState(initialSlug || PRODUCTS[0].slug);
   const [activeSide, setActiveSide] = useState<"A" | "B">("A");
+  const lastTrackedProductIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialSlug) setSelectedSlug(initialSlug);
@@ -23,6 +25,13 @@ export function Studio3DPage({
 
   const product = getProductBySlug(selectedSlug) ?? PRODUCTS[0];
   const sideInfo = activeSide === "A" ? product.sideA : product.sideB;
+
+  useEffect(() => {
+    if (lastTrackedProductIdRef.current !== product.id) {
+      lastTrackedProductIdRef.current = product.id;
+      trackProductView(product, "3D Capsule Studio");
+    }
+  }, [product]);
 
   return (
     <div className="min-h-screen bg-[linear-gradient(155deg,#7026F5_0%,#2E6CF6_45%,#38BDF8_100%)] text-[#FFFDF5]">

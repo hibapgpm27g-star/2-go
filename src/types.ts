@@ -98,6 +98,9 @@ export interface OrderRecord {
   deliveryCharge: number;
   total: number;
   estimatedDelivery: string;
+  isDemoOrder?: boolean;
+  paymentConfirmed?: boolean;
+  paymentGatewayTransactionId?: string;
 }
 
 export type AppRoute =

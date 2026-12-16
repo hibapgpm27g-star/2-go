@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Info, ShieldCheck } from "lucide-react";
 import {
   AppRoute,
@@ -10,7 +10,7 @@ import {
 } from "../types";
 import { formatPrice, getProductById } from "../data/products";
 import { calculateTotals } from "./CartPage";
-import { trackEvent } from "../utils/analytics";
+import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface CheckoutPageProps {
   items: CartItem[];
@@ -56,23 +56,26 @@ export function CheckoutPage({
 
   const { subtotal, discountAmount, deliveryCharge, total } = calculateTotals(items, discountCode);
 
+  const hasTrackedCheckoutRef = useRef(false);
+
   useEffect(() => {
-    if (items.length > 0) {
-      trackEvent("begin_checkout", {
-        value: total,
-        coupon: discountCode ?? undefined,
-        items: items.map((item) => {
-          const p = getProductById(item.productId);
-          return {
-            item_id: item.productId,
-            item_name: p?.name,
-            price: p?.price,
-            quantity: item.quantity,
-          };
-        }),
-      });
-    }
-  }, []);
+    if (hasTrackedCheckoutRef.current || items.length === 0) return;
+    hasTrackedCheckoutRef.current = true;
+
+    const gaItems = items
+      .map((item) => {
+        const p = getProductById(item.productId);
+        return p ? toGa4Item(p, item.quantity) : null;
+      })
+      .filter((x): x is Record<string, unknown> => x !== null);
+
+    trackEvent("begin_checkout", {
+      currency: "INR",
+      value: total,
+      coupon: discountCode ?? undefined,
+      items: gaItems,
+    });
+  }, [items, total, discountCode]);
 
   if (items.length === 0) {
     return (
@@ -116,13 +119,23 @@ export function CheckoutPage({
     return Object.keys(next).length === 0;
   };
 
+  const buildCheckoutItems = () =>
+    items
+      .map((item) => {
+        const p = getProductById(item.productId);
+        return p ? toGa4Item(p, item.quantity) : null;
+      })
+      .filter((x): x is Record<string, unknown> => x !== null);
+
   const handleStepNext = () => {
     if (step === 1 && validateStep1()) {
       setStep(2);
     } else if (step === 2 && validateStep2()) {
       trackEvent("add_shipping_info", {
+        currency: "INR",
         value: total,
         shipping_tier: deliveryCharge === 0 ? "Free Standard" : "Standard",
+        items: buildCheckoutItems(),
       });
       setStep(3);
     } else if (step === 3) {
@@ -134,8 +147,10 @@ export function CheckoutPage({
       }
       setErrors({});
       trackEvent("add_payment_info", {
+        currency: "INR",
         value: total,
         payment_type: PAYMENT_LABELS[paymentMethod],
+        items: buildCheckoutItems(),
       });
       setStep(4);
     }
@@ -169,19 +184,16 @@ export function CheckoutPage({
       deliveryCharge,
       total,
       estimatedDelivery: "3–5 business days (estimated)",
+      isDemoOrder: true,
+      paymentConfirmed: false,
     };
 
-    trackEvent("purchase", {
-      transaction_id: orderNumber,
-      value: total,
-      shipping: deliveryCharge,
-      coupon: discountCode ?? undefined,
-      items: orderItems.map((entry) => ({
-        item_id: entry.product.id,
-        item_name: entry.product.name,
-        price: entry.product.price,
-        quantity: entry.quantity,
-      })),
+    // Test-mode / demo storefront orders must NOT emit GA4 `purchase` sales events.
+    // Real `purchase` events are emitted only on OrderConfirmationPage when genuine gateway payment is verified.
+    trackEvent("demo_order_completed", {
+      demo_order_id: orderNumber,
+      payment_method: paymentMethod,
+      item_count: orderItems.reduce((sum, entry) => sum + entry.quantity, 0),
     });
 
     onCompleteOrder(record);

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2 } from "lucide-react";
 import { AppRoute, CartItem } from "../types";
 import { formatPrice, getProductById } from "../data/products";
 import { ProductBottleArt } from "../components/ProductBottleArt";
-import { trackEvent } from "../utils/analytics";
+import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface CartPageProps {
   items: CartItem[];
@@ -47,20 +47,25 @@ export function CartPage({
 
   const { subtotal, discountAmount, deliveryCharge, total } = calculateTotals(items, discountCode);
 
+  const hasTrackedCartRef = useRef(false);
+
   useEffect(() => {
-    trackEvent("view_cart", {
-      value: total,
-      items: items.map((item) => {
+    if (hasTrackedCartRef.current) return;
+    hasTrackedCartRef.current = true;
+
+    const gaItems = items
+      .map((item) => {
         const p = getProductById(item.productId);
-        return {
-          item_id: item.productId,
-          item_name: p?.name,
-          price: p?.price,
-          quantity: item.quantity,
-        };
-      }),
+        return p ? toGa4Item(p, item.quantity) : null;
+      })
+      .filter((x): x is Record<string, unknown> => x !== null);
+
+    trackEvent("view_cart", {
+      currency: "INR",
+      value: total,
+      items: gaItems,
     });
-  }, []);
+  }, [items, total]);
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault();

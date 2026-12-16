@@ -5,6 +5,7 @@ import { AppRoute } from "../types";
 import { ProductBottleArt } from "../components/ProductBottleArt";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
 import { HeroBoomerangShowcase } from "../components/HeroBoomerangShowcase";
+import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface HomePageProps {
   wishlist: string[];
@@ -277,7 +278,13 @@ export function HomePage({
                 <article key={product.id} className="group flex flex-col">
                   {/* Full Uncropped User-Sent Packaging Card */}
                   <div
-                    onClick={() => onNavigate({ page: "product", slug: product.slug })}
+                    onClick={() => {
+                      trackEvent("select_item", {
+                        item_list_name: "Homepage Lineup",
+                        items: [toGa4Item(product, 1)],
+                      });
+                      onNavigate({ page: "product", slug: product.slug });
+                    }}
                     className="twogo-card relative aspect-[3/4] w-full cursor-pointer overflow-hidden transition-transform group-hover:-translate-y-1"
                     style={{ background: product.cardGradientCss }}
                   >

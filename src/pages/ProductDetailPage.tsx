@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Box, Check, Heart, Minus, Plus, Sparkles } from "lucide-react";
 import { PRODUCTS, formatPrice, getProductBySlug } from "../data/products";
 import { AppRoute, Product } from "../types";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
 import { ProductBottleArt } from "../components/ProductBottleArt";
-import { trackEvent } from "../utils/analytics";
+import { trackProductView } from "../utils/analytics";
 
 interface ProductDetailPageProps {
   slug: string;
@@ -29,22 +29,17 @@ export function ProductDetailPage({
   const [viewMode, setViewMode] = useState<"studio" | "3d">("studio");
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const lastTrackedProductIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setActiveSide("A");
     setQuantity(1);
     setViewMode("studio");
-    trackEvent("view_item", {
-      items: [
-        {
-          item_id: product.id,
-          item_name: product.name,
-          item_category: product.collection,
-          price: product.price,
-        },
-      ],
-    });
-  }, [product.id, product.name, product.collection, product.price]);
+    if (lastTrackedProductIdRef.current !== product.id) {
+      lastTrackedProductIdRef.current = product.id;
+      trackProductView(product, "Product Detail Page");
+    }
+  }, [product]);
 
   const wished = wishlist.includes(product.id);
   const sideData = activeSide === "A" ? product.sideA : product.sideB;
