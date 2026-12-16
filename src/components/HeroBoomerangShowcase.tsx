@@ -5,7 +5,8 @@ import { Film, Pause, Play, Sparkles } from "lucide-react";
 import { PRODUCTS } from "../data/products";
 import { AppRoute, Product } from "../types";
 import { buildTwoGoBottle, TwoGoBottleRig } from "../three/buildTwoGoBottle";
-import { detectSoftwareGlFromRenderer } from "../utils/webglDetect";
+import { createSafeWebGLRenderer, detectSoftwareGlFromRenderer } from "../utils/webglDetect";
+import { Canvas2DBottle3D } from "./Canvas2DBottle3D";
 
 interface HeroBoomerangShowcaseProps {
   onNavigate: (route: AppRoute) => void;
@@ -69,6 +70,7 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
   const [paused, setPaused] = useState(false);
   const [phaseLabel, setPhaseLabel] = useState<"COMING" | "SPRAYING" | "GOING" | "RETURNING">("COMING");
   const [webglError, setWebglError] = useState(false);
+  const [fallbackSpray, setFallbackSpray] = useState<{ id: number; target: "BOTH" } | null>(null);
 
   const activeProduct: Product =
     PRODUCTS.find((p) => p.id === selectedId) ?? PRODUCTS[0];
@@ -125,6 +127,20 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
   }, [heroMode]);
 
   useEffect(() => {
+    if (!webglError || heroMode !== "boomerang" || paused || !inView) return;
+    const initial = window.setTimeout(() => {
+      setFallbackSpray((prev) => ({ id: (prev?.id ?? 0) + 1, target: "BOTH" }));
+    }, 500);
+    const interval = window.setInterval(() => {
+      setFallbackSpray((prev) => ({ id: (prev?.id ?? 0) + 1, target: "BOTH" }));
+    }, 5600);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
+  }, [webglError, heroMode, paused, inView]);
+
+  useEffect(() => {
     if (heroMode !== "boomerang") {
       setWebglError(false);
       return;
@@ -132,17 +148,16 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
     const container = mountRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: "default",
-      });
-    } catch {
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "default",
+    });
+    if (!safeRenderer) {
       setWebglError(true);
       return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const isSoftwareGl = detectSoftwareGlFromRenderer(renderer);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -551,12 +566,23 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
       )}
 
       {webglError && heroMode === "boomerang" && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
-          <img
-            src={activeProduct.cardImagePath}
-            alt={activeProduct.name}
-            referrerPolicy="no-referrer"
-            className="h-72 border-2 border-[#111111] object-contain shadow-[6px_6px_0px_#D7FF43]"
+        <div className="absolute inset-0 z-10">
+          <Canvas2DBottle3D
+            product={activeProduct}
+            activeSide="A"
+            autoRotate={!paused && inView}
+            sprayCommand={fallbackSpray}
+            resetCommandId={0}
+            flipCommandId={0}
+            onSequenceProgress={(state) => {
+              if (state === "spraying") setPhaseLabel("SPRAYING");
+              else if (state === "lifting_cap" || state === "pressing_nozzle") setPhaseLabel("GOING");
+              else if (state === "returning_cap" || state === "releasing_nozzle") setPhaseLabel("RETURNING");
+              else setPhaseLabel("COMING");
+            }}
+            onDoubleClickSpray={() => {
+              setFallbackSpray((prev) => ({ id: (prev?.id ?? 0) + 1, target: "BOTH" }));
+            }}
           />
         </div>
       )}

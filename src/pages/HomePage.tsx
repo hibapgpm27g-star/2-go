@@ -136,10 +136,10 @@ export function HomePage({
                   className="group relative h-36 sm:h-40 overflow-hidden border-2 border-[#111111] bg-[#FF6B1A] text-left shadow-[4px_4px_0px_#111111] transition-transform hover:-translate-y-0.5 cursor-pointer"
                 >
                   <img
-                    src="/assets/products-scenic/wild-card.png"
-                    alt="Interactive 3D Capsule Studio"
+                    src="/src/assets/images/twogo_brand_editorial_1797343495825.jpg"
+                    alt="2/GO dual-ended perfume capsules — Interactive 3D Studio"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-cover object-[54%_30%] transition-transform duration-300 group-hover:scale-105"
                   />
                   <div
                     aria-hidden="true"
@@ -587,7 +587,7 @@ export function HomePage({
                 03 / 4-QUESTION VIBE CHECK
               </p>
               <h2 className="mt-2 font-display text-3xl sm:text-5xl leading-tight text-[#111111]">
-                NOT SURE WHICH TWO SIDES ARE YOURS?
+                WANNA EXPLORE WHICH SIDES ARE YOURS?
               </h2>
               <p className="mt-2 text-sm sm:text-base font-semibold text-[#111111]/85">
                 Take the 2/GO scent test and match both sides of your personality to one capsule.

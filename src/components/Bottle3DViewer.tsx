@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { RotateCw, RotateCcw, Sparkles, Play } from "lucide-react";
 import { Product } from "../types";
 import { buildTwoGoBottle, TwoGoBottleRig } from "../three/buildTwoGoBottle";
-import { detectSoftwareGlFromRenderer } from "../utils/webglDetect";
+import { createSafeWebGLRenderer, detectSoftwareGlFromRenderer } from "../utils/webglDetect";
 import { Canvas2DBottle3D } from "./Canvas2DBottle3D";
 
 export type SpraySequenceState =
@@ -185,24 +185,16 @@ export function Bottle3DViewer({
 
     setWebglError(false);
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true,
-        powerPreference: "default",
-      });
-    } catch {
-      try {
-        renderer = new THREE.WebGLRenderer({
-          antialias: false,
-          alpha: true,
-        });
-      } catch {
-        setWebglError(true);
-        return;
-      }
+    const safeRenderer = createSafeWebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "default",
+    });
+    if (!safeRenderer) {
+      setWebglError(true);
+      return;
     }
+    const renderer: THREE.WebGLRenderer = safeRenderer;
 
     const isSoftwareGl = detectSoftwareGlFromRenderer(renderer);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
