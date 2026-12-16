@@ -5,6 +5,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { RotateCw, RotateCcw, Sparkles, Play } from "lucide-react";
 import { Product } from "../types";
 import { buildTwoGoBottle, TwoGoBottleRig } from "../three/buildTwoGoBottle";
+import { detectSoftwareGlFromRenderer } from "../utils/webglDetect";
+import { Canvas2DBottle3D } from "./Canvas2DBottle3D";
 
 export type SpraySequenceState =
   | "idle"
@@ -130,6 +132,11 @@ export function Bottle3DViewer({
   const [lastSprayedTarget, setLastSprayedTarget] = useState<SprayTarget>("BOTH");
   const [autoRotate, setAutoRotate] = useState(false);
   const [webglError, setWebglError] = useState(false);
+  const [viewerBootKey, setViewerBootKey] = useState(0);
+  const [sprayCommand, setSprayCommand] = useState<{ id: number; target: SprayTarget } | null>(null);
+  const [resetCommandId, setResetCommandId] = useState(0);
+  const [flipCommandId, setFlipCommandId] = useState(0);
+  const autoRetryCountRef = useRef(0);
 
   const ctrlRef = useRef({
     activeSide,
@@ -164,41 +171,40 @@ export function Bottle3DViewer({
     }
   }, [activeSide]);
 
+  const latestProductRef = useRef(product);
+  latestProductRef.current = product;
+
   useEffect(() => {
     ctrlRef.current.autoRotate = autoRotate;
   }, [autoRotate]);
 
-  // Initialize WebGL scene once — zero dark podiums or black meshes anywhere in 360° orbit
+  // Initialize WebGL scene — zero dark podiums or black meshes anywhere in 360° orbit
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = (() => {
-      try {
-        const probe = document.createElement("canvas").getContext("webgl2");
-        if (!probe) return true;
-        const ext = probe.getExtension("WEBGL_debug_renderer_info");
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param));
-        probe.getExtension("WEBGL_lose_context")?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
+    setWebglError(false);
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: true,
         alpha: true,
-        powerPreference: "high-performance",
+        powerPreference: "default",
       });
     } catch {
-      setWebglError(true);
-      return;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: false,
+          alpha: true,
+        });
+      } catch {
+        setWebglError(true);
+        return;
+      }
     }
 
+    const isSoftwareGl = detectSoftwareGlFromRenderer(renderer);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
@@ -211,10 +217,15 @@ export function Bottle3DViewer({
 
     const scene = new THREE.Scene();
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmrem.dispose();
+    let envTex: THREE.Texture | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTex;
+      pmrem.dispose();
+    } catch {
+      // Proceed cleanly with directional + hemisphere studio lighting
+    }
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -240,11 +251,13 @@ export function Bottle3DViewer({
     const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf6cadb, 0.8);
     scene.add(hemiLight);
 
-    const rimLightA = new THREE.DirectionalLight(new THREE.Color(product.sideA.colorHex), 1.85);
+    const currentProd = latestProductRef.current;
+
+    const rimLightA = new THREE.DirectionalLight(new THREE.Color(currentProd.sideA.colorHex), 1.85);
     rimLightA.position.set(-4.5, 3.5, -3.2);
     scene.add(rimLightA);
 
-    const rimLightB = new THREE.DirectionalLight(new THREE.Color(product.sideB.colorHex), 1.65);
+    const rimLightB = new THREE.DirectionalLight(new THREE.Color(currentProd.sideB.colorHex), 1.65);
     rimLightB.position.set(4.5, -3.0, -3.2);
     scene.add(rimLightB);
 
@@ -292,7 +305,7 @@ export function Bottle3DViewer({
       }
       colAttr.needsUpdate = true;
     };
-    recolorAmbient(product);
+    recolorAmbient(currentProd);
 
     // 2. Lush Swirling Vapor Plume Particle System
     const vaporTex = createVaporCloudTexture();
@@ -330,7 +343,7 @@ export function Bottle3DViewer({
       color: new THREE.Color("#FFFFFF"),
     }));
 
-    const rig = buildTwoGoBottle(product, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
+    const rig = buildTwoGoBottle(currentProd, Math.min(4, renderer.capabilities.getMaxAnisotropy()));
     scene.add(rig.root);
 
     sceneRef.current = {
@@ -341,7 +354,7 @@ export function Bottle3DViewer({
       controls,
       rimLightA,
       rimLightB,
-      product,
+      product: currentProd,
       recolorAmbient,
     };
 
@@ -351,12 +364,29 @@ export function Bottle3DViewer({
     let spawnAccA = 0;
     let spawnAccB = 0;
 
+    let contextRecoveryTimer: number | null = null;
     const handleContextLost = (e: Event) => {
       e.preventDefault();
-      setWebglError(true);
+      if (disposed) return;
+      if (autoRetryCountRef.current < 3) {
+        autoRetryCountRef.current += 1;
+        contextRecoveryTimer = window.setTimeout(() => {
+          if (!disposed) {
+            setViewerBootKey((k) => k + 1);
+          }
+        }, 240);
+      } else {
+        setWebglError(true);
+      }
     };
     const handleContextRestored = () => {
+      if (disposed) return;
+      if (contextRecoveryTimer !== null) {
+        window.clearTimeout(contextRecoveryTimer);
+        contextRecoveryTimer = null;
+      }
       setWebglError(false);
+      autoRetryCountRef.current = 0;
     };
     renderer.domElement.addEventListener("webglcontextlost", handleContextLost);
     renderer.domElement.addEventListener("webglcontextrestored", handleContextRestored);
@@ -718,6 +748,10 @@ export function Bottle3DViewer({
       renderer.setSize(w, h);
     };
     window.addEventListener("resize", handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
+    handleResize();
 
     const handleControlStart = () => {
       if (ctrlRef.current.autoRotate) {
@@ -731,7 +765,11 @@ export function Bottle3DViewer({
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      if (contextRecoveryTimer !== null) {
+        window.clearTimeout(contextRecoveryTimer);
+      }
       window.removeEventListener("resize", handleResize);
+      resizeObserver?.disconnect();
       controls.removeEventListener("start", handleControlStart);
       renderer.domElement.removeEventListener("webglcontextlost", handleContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", handleContextRestored);
@@ -743,14 +781,14 @@ export function Bottle3DViewer({
       ambientGeo.dispose();
       ambientMat.dispose();
       bokehTex.dispose();
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
       sceneRef.current = null;
     };
-  }, []);
+  }, [viewerBootKey]);
 
   // Swap 3D bottle and luminous studio lighting cleanly when selected product changes
   useEffect(() => {
@@ -784,6 +822,12 @@ export function Bottle3DViewer({
     setSprayingTarget(target);
     c.autoRotate = false;
     setAutoRotate(false);
+
+    if (webglError) {
+      setSprayCommand((prev) => ({ id: (prev?.id ?? 0) + 1, target }));
+      return;
+    }
+
     c.sequenceTarget = target;
     c.seqElapsed = 0;
     c.seqActive = true;
@@ -803,6 +847,9 @@ export function Bottle3DViewer({
     if (onSideChange) onSideChange(nextSide);
     c.targetBottleRotZ = nextSide === "B" ? Math.PI : 0;
     c.targetBottleRotY += Math.PI * 0.5;
+    if (webglError) {
+      setFlipCommandId((id) => id + 1);
+    }
   };
 
   const handleToggleSpin = () => {
@@ -821,6 +868,9 @@ export function Bottle3DViewer({
     c.targetBottleRotX = 0.08;
     c.targetBottleRotY = -0.22;
     c.targetBottleRotZ = activeSide === "B" ? Math.PI : 0;
+    if (webglError) {
+      setResetCommandId((id) => id + 1);
+    }
     if (sceneRef.current) {
       sceneRef.current.camera.position.set(0.3, 0.35, 8.1);
       sceneRef.current.controls.target.set(0, 0, 0);
@@ -897,18 +947,31 @@ export function Bottle3DViewer({
               triggerSpray("BOTH");
             }
           }}
-          title="Drag to rotate · Double-click to spray"
-          className="relative z-10 h-full w-full cursor-grab active:cursor-grabbing"
+          className={`relative z-10 h-full w-full cursor-grab active:cursor-grabbing ${
+            webglError ? "hidden" : "block"
+          }`}
         />
 
         {webglError && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#A8E8ED] p-6 text-center">
-            <p className="font-display text-xl font-bold text-[#111111]">
-              3D WebGL Context Unavailable
-            </p>
-            <p className="mt-2 max-w-sm text-sm font-medium text-[#111111]/85">
-              Your browser suspended WebGL rendering. Reload or enable hardware acceleration to inspect the dual-nozzle spray animation.
-            </p>
+          <div className="absolute inset-0 z-[15]">
+            <Canvas2DBottle3D
+              product={product}
+              activeSide={activeSide}
+              autoRotate={autoRotate}
+              sprayCommand={sprayCommand}
+              resetCommandId={resetCommandId}
+              flipCommandId={flipCommandId}
+              onSequenceProgress={(state, target) => {
+                setSequenceState(state);
+                setSprayingTarget(target);
+              }}
+              onUserDragStart={() => {
+                if (autoRotate) setAutoRotate(false);
+              }}
+              onDoubleClickSpray={() => {
+                if (sequenceState === "idle") triggerSpray("BOTH");
+              }}
+            />
           </div>
         )}
 

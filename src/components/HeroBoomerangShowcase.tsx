@@ -5,6 +5,7 @@ import { Film, Pause, Play, Sparkles } from "lucide-react";
 import { PRODUCTS } from "../data/products";
 import { AppRoute, Product } from "../types";
 import { buildTwoGoBottle, TwoGoBottleRig } from "../three/buildTwoGoBottle";
+import { detectSoftwareGlFromRenderer } from "../utils/webglDetect";
 
 interface HeroBoomerangShowcaseProps {
   onNavigate: (route: AppRoute) => void;
@@ -76,7 +77,7 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
     inView: true,
     paused: false,
     reducedMotion: false,
-    heroMode: "boomerang" as "boomerang" | "film",
+    heroMode: "film" as "boomerang" | "film",
     loopTime: 0,
     phaseLabel: "COMING" as "COMING" | "SPRAYING" | "GOING" | "RETURNING",
   });
@@ -124,35 +125,26 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
   }, [heroMode]);
 
   useEffect(() => {
+    if (heroMode !== "boomerang") {
+      setWebglError(false);
+      return;
+    }
     const container = mountRef.current;
     if (!container) return;
-
-    const isSoftwareGl = (() => {
-      try {
-        const probe = document.createElement("canvas").getContext("webgl2");
-        if (!probe) return true;
-        const ext = probe.getExtension("WEBGL_debug_renderer_info");
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-        const gpu = String(probe.getParameter(param));
-        probe.getExtension("WEBGL_lose_context")?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return true;
-      }
-    })();
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: true,
         alpha: true,
-        powerPreference: "high-performance",
+        powerPreference: "default",
       });
     } catch {
       setWebglError(true);
       return;
     }
 
+    const isSoftwareGl = detectSoftwareGlFromRenderer(renderer);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.96;
@@ -164,10 +156,15 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmrem.dispose();
+    let envTex: THREE.Texture | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTex;
+      pmrem.dispose();
+    } catch {
+      // Fallback to 3-point directional + hemisphere lighting
+    }
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -478,14 +475,14 @@ export function HeroBoomerangShowcase({ onNavigate, onReplayOpening }: HeroBoome
       mistGeo.dispose();
       mistMat.dispose();
       mistTex.dispose();
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
       sceneRef.current = null;
     };
-  }, []);
+  }, [heroMode]);
 
   useEffect(() => {
     const ctx = sceneRef.current;
