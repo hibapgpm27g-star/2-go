@@ -31,7 +31,10 @@ export function HomePage({
 
   const displayedCapsules =
     editFilter === "all"
-      ? PRODUCTS.slice(0, 4)
+      ? [
+          ...PRODUCTS.filter((p) => p.collection === "women").slice(0, 2),
+          ...PRODUCTS.filter((p) => p.collection === "men").slice(0, 2),
+        ]
       : PRODUCTS.filter((p) => p.collection === editFilter);
 
   return (
