@@ -30,7 +30,7 @@ export function ProductBottleArt({
     size === "sm"
       ? "h-full w-full"
       : size === "lg"
-      ? "h-full max-h-[460px] w-auto"
+      ? "h-full w-full"
       : "h-full max-h-[300px] w-auto";
 
   return (
@@ -39,7 +39,7 @@ export function ProductBottleArt({
         src={product.cardImagePath}
         alt={`${product.name} — ${product.pairingLabel} 2/GO dual-ended perfume`}
         referrerPolicy="no-referrer"
-        className="h-full w-full object-contain"
+        className={`h-full w-full ${size === "sm" ? "object-cover object-center" : "object-cover object-center"}`}
       />
     </div>
   );

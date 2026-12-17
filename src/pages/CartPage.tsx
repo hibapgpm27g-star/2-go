@@ -149,7 +149,7 @@ export function CartPage({
                   >
                     <div
                       onClick={() => onNavigate(itemRoute)}
-                      className="flex h-32 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-[#111111]"
+                      className="flex h-28 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-[#111111]"
                       style={{ background: product.cardGradientCss }}
                     >
                       <ProductBottleArt product={product} variant="studio" size="sm" />

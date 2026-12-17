@@ -289,7 +289,7 @@ export function HomePage({
                       });
                       onNavigate({ page: "product", slug: product.slug });
                     }}
-                    className="twogo-card relative aspect-[3/4] w-full cursor-pointer overflow-hidden transition-transform group-hover:-translate-y-1"
+                    className="twogo-card relative aspect-square w-full cursor-pointer overflow-hidden transition-transform group-hover:-translate-y-1"
                     style={{ background: product.cardGradientCss }}
                   >
                     <ProductBottleArt product={product} variant="full-card" />
@@ -522,7 +522,7 @@ export function HomePage({
               <div className="twogo-card bg-[#A8E8ED] p-6 text-[#111111]">
                 <div className="flex items-center gap-4">
                   <div
-                    className="h-24 w-20 shrink-0 overflow-hidden border-2 border-[#111111]"
+                    className="h-24 w-24 shrink-0 overflow-hidden border-2 border-[#111111]"
                     style={{ background: featuredProduct.cardGradientCss }}
                   >
                     <ProductBottleArt product={featuredProduct} variant="studio" size="sm" />

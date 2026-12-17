@@ -72,6 +72,13 @@ export interface FragranceSide {
   mistTintHex: string;
 }
 
+export interface ProductGalleryImage {
+  src: string;
+  label: string;
+  alt: string;
+  fit?: "cover" | "contain";
+}
+
 export interface Product {
   id: string;
   indexLabel: string;
@@ -92,6 +99,7 @@ export interface Product {
   imagePath: string;
   scenicImagePath: string;
   cardImagePath: string;
+  galleryImages?: ProductGalleryImage[];
   cardBgHex: string;
   cardGradientCss: string;
   logoColor: "#111111" | "#FFFDF5";

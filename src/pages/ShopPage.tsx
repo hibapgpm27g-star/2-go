@@ -240,7 +240,7 @@ export function ShopPage({
                   {/* Full Uncropped User-Sent Packaging Card */}
                   <div
                     onClick={() => handleSelectProduct(product)}
-                    className="twogo-card relative aspect-[3/4] w-full cursor-pointer overflow-hidden transition-transform group-hover:-translate-y-1"
+                    className="twogo-card relative aspect-square w-full cursor-pointer overflow-hidden transition-transform group-hover:-translate-y-1"
                     style={{ background: product.cardGradientCss }}
                   >
                     <ProductBottleArt product={product} variant="full-card" />

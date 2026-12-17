@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Box, Check, Heart, Minus, Plus, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Box,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Minus,
+  Plus,
+  Sparkles,
+} from "lucide-react";
 import { PRODUCTS, formatPrice, getProductBySlug } from "../data/products";
-import { AppRoute, Product } from "../types";
+import { AppRoute, Product, ProductGalleryImage } from "../types";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
 import { ProductBottleArt } from "../components/ProductBottleArt";
 import { trackProductView } from "../utils/analytics";
@@ -27,14 +37,38 @@ export function ProductDetailPage({
 
   const [activeSide, setActiveSide] = useState<"A" | "B">("A");
   const [viewMode, setViewMode] = useState<"studio" | "3d">("studio");
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const lastTrackedProductIdRef = useRef<string | null>(null);
+
+  const galleryImages: ProductGalleryImage[] = useMemo(() => {
+    if (product.galleryImages && product.galleryImages.length > 0) {
+      return product.galleryImages;
+    }
+    return [
+      {
+        src: product.cardImagePath,
+        label: "Box & Capsule",
+        alt: `${product.name} — ${product.pairingLabel} 2/GO dual-ended perfume`,
+        fit: "cover",
+      },
+      {
+        src: product.scenicImagePath,
+        label: "Classic Scenic",
+        alt: `${product.name} scenic packaging view`,
+        fit: "contain",
+      },
+    ];
+  }, [product]);
+
+  const activePhoto = galleryImages[activePhotoIdx] ?? galleryImages[0];
 
   useEffect(() => {
     setActiveSide("A");
     setQuantity(1);
     setViewMode("studio");
+    setActivePhotoIdx(0);
     if (lastTrackedProductIdRef.current !== product.id) {
       lastTrackedProductIdRef.current = product.id;
       trackProductView(product, "Product Detail Page");
@@ -95,7 +129,7 @@ export function ProductDetailPage({
                   }`}
                 >
                   <Box className="h-3.5 w-3.5" />
-                  <span>Product Card</span>
+                  <span>Product Photos ({galleryImages.length})</span>
                 </button>
                 <button
                   type="button"
@@ -124,14 +158,111 @@ export function ProductDetailPage({
                 heightClass="h-[460px] sm:h-[540px]"
               />
             ) : (
-              <div
-                className="twogo-card flex h-[480px] sm:h-[560px] flex-col items-center justify-center p-5"
-                style={{ background: product.cardGradientCss }}
-              >
-                <ProductBottleArt product={product} variant="studio" size="lg" />
-                <p className="mt-4 border-2 border-[#111111] bg-[#D7FF43] px-4 py-1.5 font-mono text-xs font-bold uppercase text-[#111111]">
+              <div className="twogo-card overflow-hidden bg-[#FFFDF5]">
+                {/* Full-Bleed Square Display Fitted Edge-to-Edge */}
+                <div
+                  className="relative aspect-square w-full overflow-hidden border-b-[2.5px] border-[#111111]"
+                  style={{ background: product.cardGradientCss }}
+                >
+                  <img
+                    src={activePhoto.src}
+                    alt={activePhoto.alt}
+                    referrerPolicy="no-referrer"
+                    className={`h-full w-full ${
+                      activePhoto.fit === "contain"
+                        ? "object-contain p-3"
+                        : "object-cover object-center"
+                    }`}
+                  />
+
+                  <span className="absolute left-3 top-3 border-2 border-[#111111] bg-[#D7FF43] px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#111111] shadow-[2px_2px_0px_#111111]">
+                    {String(activePhotoIdx + 1).padStart(2, "0")} /{" "}
+                    {String(galleryImages.length).padStart(2, "0")} · {activePhoto.label}
+                  </span>
+
+                  {galleryImages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Previous product photo"
+                        onClick={() =>
+                          setActivePhotoIdx(
+                            (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
+                          )
+                        }
+                        className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center border-2 border-[#111111] bg-[#FFFDF5]/95 text-[#111111] shadow-[3px_3px_0px_#111111] hover:bg-[#D7FF43] cursor-pointer"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next product photo"
+                        onClick={() =>
+                          setActivePhotoIdx((prev) => (prev + 1) % galleryImages.length)
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center border-2 border-[#111111] bg-[#FFFDF5]/95 text-[#111111] shadow-[3px_3px_0px_#111111] hover:bg-[#D7FF43] cursor-pointer"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Multi-Photo Thumbnail Strip (New High-Res + Kept Old Photos) */}
+                <div
+                  className={`grid border-b-[2.5px] border-[#111111] bg-[#FFFDF5] ${
+                    galleryImages.length >= 4
+                      ? "grid-cols-2 sm:grid-cols-4"
+                      : galleryImages.length === 3
+                      ? "grid-cols-3"
+                      : "grid-cols-2"
+                  }`}
+                >
+                  {galleryImages.map((img, idx) => {
+                    const isActive = idx === activePhotoIdx;
+                    return (
+                      <button
+                        key={`${img.label}-${idx}`}
+                        type="button"
+                        onClick={() => setActivePhotoIdx(idx)}
+                        className={`flex items-center gap-2.5 border-r border-b sm:border-b-0 last:border-r-0 border-[#111111] p-2.5 text-left cursor-pointer transition-colors ${
+                          isActive
+                            ? "bg-[#D7FF43] text-[#111111]"
+                            : "bg-[#FFFDF5] text-[#111111] hover:bg-[#A8E8ED]"
+                        }`}
+                      >
+                        <div
+                          className="h-12 w-12 shrink-0 overflow-hidden border-2 border-[#111111]"
+                          style={{ background: product.cardGradientCss }}
+                        >
+                          <img
+                            src={img.src}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className={`h-full w-full ${
+                              img.fit === "contain"
+                                ? "object-contain"
+                                : "object-cover object-center"
+                            }`}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="block font-mono text-[10px] font-bold uppercase text-[#7026F5]">
+                            0{idx + 1}
+                          </span>
+                          <span className="block font-mono text-[11px] font-bold uppercase leading-tight truncate">
+                            {img.label}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Packaging Summary Bar */}
+                <div className="bg-[#FFE45E] px-4 py-2.5 text-center font-mono text-xs font-bold uppercase text-[#111111]">
                   {product.packagingSummary}
-                </p>
+                </div>
               </div>
             )}
           </div>
@@ -339,7 +470,7 @@ export function ProductDetailPage({
                 className="twogo-card flex cursor-pointer items-center gap-4 p-4 transition-transform hover:-translate-y-1"
                 style={{ background: rel.cardGradientCss }}
               >
-                <div className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden border-2 border-[#111111] bg-[#FFFDF5]/40">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden border-2 border-[#111111] bg-[#FFFDF5]/40">
                   <ProductBottleArt product={rel} variant="studio" size="sm" />
                 </div>
                 <div className="min-w-0">

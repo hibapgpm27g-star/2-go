@@ -377,7 +377,7 @@ export function QuizPage({ onAddToCart, onNavigate }: QuizPageProps) {
 
               <div className="mt-7 grid grid-cols-1 items-center gap-8 border-[2.5px] border-[#111111] bg-[#FFFDF5] p-6 md:grid-cols-12 shadow-[5px_5px_0px_#111111]">
                 <div
-                  className="relative aspect-[3/4] w-full overflow-hidden border-2 border-[#111111] md:col-span-5"
+                  className="relative aspect-square w-full overflow-hidden border-2 border-[#111111] md:col-span-5"
                   style={{ background: displayedProduct.cardGradientCss }}
                 >
                   <ProductBottleArt product={displayedProduct} variant="full-card" />

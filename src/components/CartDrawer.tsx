@@ -91,7 +91,7 @@ export function CartDrawer({
                     className="flex items-center gap-3.5 border-2 border-[#111111] bg-[#FFFDF5] p-3 shadow-[4px_4px_0px_#111111]"
                   >
                     <div
-                      className="flex h-20 w-16 shrink-0 items-center justify-center overflow-hidden border-2 border-[#111111]"
+                      className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden border-2 border-[#111111]"
                       style={{ background: product.cardGradientCss }}
                     >
                       <ProductBottleArt product={product} variant="studio" size="sm" />
