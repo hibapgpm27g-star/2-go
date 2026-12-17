@@ -8,7 +8,8 @@ import {
   OrderRecord,
   PaymentMethod,
 } from "../types";
-import { formatPrice, getProductById } from "../data/products";
+import { formatPrice } from "../data/products";
+import { getCartItemKey, resolveCartProduct } from "../data/customKits";
 import { calculateTotals } from "./CartPage";
 import { toGa4Item, trackEvent } from "../utils/analytics";
 
@@ -64,7 +65,7 @@ export function CheckoutPage({
 
     const gaItems = items
       .map((item) => {
-        const p = getProductById(item.productId);
+        const p = resolveCartProduct(item);
         return p ? toGa4Item(p, item.quantity) : null;
       })
       .filter((x): x is Record<string, unknown> => x !== null);
@@ -122,7 +123,7 @@ export function CheckoutPage({
   const buildCheckoutItems = () =>
     items
       .map((item) => {
-        const p = getProductById(item.productId);
+        const p = resolveCartProduct(item);
         return p ? toGa4Item(p, item.quantity) : null;
       })
       .filter((x): x is Record<string, unknown> => x !== null);
@@ -160,10 +161,18 @@ export function CheckoutPage({
     const orderNumber = `TG-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const orderItems = items
       .map((item) => {
-        const product = getProductById(item.productId);
-        return product ? { product, quantity: item.quantity } : null;
+        const product = resolveCartProduct(item);
+        return product
+          ? {
+              product,
+              quantity: item.quantity,
+              ...(item.customSelection ? { customSelection: item.customSelection } : {}),
+            }
+          : null;
       })
-      .filter((x): x is { product: NonNullable<ReturnType<typeof getProductById>>; quantity: number } => x !== null);
+      .filter(
+        (x): x is NonNullable<typeof x> => x !== null
+      );
 
     const paymentStatus =
       paymentMethod === "cod"
@@ -496,14 +505,18 @@ export function CheckoutPage({
                     </p>
                     <ul className="divide-y-2 divide-[#111111]/15 text-sm">
                       {items.map((item) => {
-                        const p = getProductById(item.productId);
+                        const p = resolveCartProduct(item);
                         if (!p) return null;
                         return (
-                          <li key={p.id} className="flex justify-between py-2">
+                          <li key={getCartItemKey(item)} className="flex justify-between py-2">
                             <div>
                               <span className="font-bold">{p.name}</span>{" "}
                               <span className="text-xs text-[#111111]/70">× {item.quantity}</span>
-                              <p className="text-xs font-semibold text-[#7026F5]">{p.pairingLabel}</p>
+                              <p className="text-xs font-semibold text-[#7026F5]">
+                                {item.customSelection
+                                  ? `Selected Mix: ${item.customSelection.sideAScentName} (Side A) + ${item.customSelection.sideBScentName} (Side B)`
+                                  : p.pairingLabel}
+                              </p>
                             </div>
                             <span className="font-mono font-bold tabular-nums">
                               {formatPrice(p.price * item.quantity)}

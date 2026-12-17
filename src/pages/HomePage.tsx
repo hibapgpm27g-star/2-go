@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, Compass, Heart, Sparkles } from "lucide-react";
 import { PRODUCTS, formatPrice } from "../data/products";
+import { CUSTOM_KIT_EDITIONS } from "../data/customKits";
 import { AppRoute } from "../types";
 import { ProductBottleArt } from "../components/ProductBottleArt";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
@@ -132,14 +133,14 @@ export function HomePage({
 
                 <button
                   type="button"
-                  onClick={() => onNavigate({ page: "studio", slug: "the-wild-card" })}
+                  onClick={() => onNavigate({ page: "customise" })}
                   className="group relative h-36 sm:h-40 overflow-hidden border-2 border-[#111111] bg-[#FF6B1A] text-left shadow-[4px_4px_0px_#111111] transition-transform hover:-translate-y-0.5 cursor-pointer"
                 >
                   <img
-                    src="/src/assets/images/twogo_brand_editorial_1797343495825.jpg"
-                    alt="2/GO dual-ended perfume capsules — Interactive 3D Studio"
+                    src="/assets/aistudio/Gemini_Generated_Image_f9ac0f6fef2445cd_cbf28a07.png"
+                    alt="Customise Your TWO/GO DIY Perfume Mixing Kit"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-[54%_30%] transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                   />
                   <div
                     aria-hidden="true"
@@ -147,10 +148,10 @@ export function HomePage({
                   />
                   <div className="absolute inset-x-0 bottom-0 p-2.5 sm:p-3">
                     <span className="block font-display text-xs sm:text-sm leading-tight text-[#FFFDF5]">
-                      3D STUDIO
+                      CUSTOMISE
                     </span>
                     <span className="mt-0.5 block font-mono text-[10px] font-bold uppercase text-[#D7FF43]">
-                      SPIN &amp; SPRAY →
+                      DIY KIT BOX →
                     </span>
                   </div>
                 </button>
@@ -366,7 +367,102 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 4. DISCOVER BOTH SIDES IN 3D — Electric Purple Section matching Image 4 */}
+      {/* 4. CUSTOMISE YOUR TWO/GO — RIGHT AFTER MEET YOUR OTHER SIDE */}
+      <section className="border-b-[3px] border-[#111111] bg-[linear-gradient(135deg,#FF8A00_0%,#F72585_54%,#7026F5_100%)] px-4 py-14 sm:px-6 text-[#FFFDF5]">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div>
+              <p className="inline-block border-2 border-[#111111] bg-[#111111] px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-[#D7FF43]">
+                CUSTOMISE YOUR TWO/GO · DIY MIXING KIT BOX
+              </p>
+              <h2 className="mt-3 font-display text-4xl sm:text-5xl lg:text-6xl leading-[0.95] text-[#FFFDF5] drop-shadow-[3px_3px_0px_#111111]">
+                YOUR SCENT. YOUR RULES. <br />
+                <span className="text-[#FFE45E]">YOUR TWO/GO.</span>
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm sm:text-base font-semibold text-[#FFFDF5]/95">
+                Bring home the complete TWO/GO DIY Custom Perfume Mixing Kit — each collector box comes with the 20 ml perfume bottle, four numbered fragrance vials, and mixing system so you can experiment at your own pace.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: "customise" })}
+              className="twogo-btn w-fit shrink-0 bg-[#FFE45E] px-7 py-4 font-display text-xs sm:text-sm uppercase text-[#111111] cursor-pointer"
+            >
+              EXPLORE CUSTOMISATION →
+            </button>
+          </div>
+
+          <div className="mt-9 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {CUSTOM_KIT_EDITIONS.map((edition) => {
+              const isTrailblazer = edition.id === "custom-trailblazer";
+              const cardBodyBg = isTrailblazer ? "bg-[#A8E8ED]" : "bg-[#F6CADB]";
+              const cardActionBg = isTrailblazer ? "bg-[#FFE45E]" : "bg-[#FF6B1A]";
+
+              return (
+                <div
+                  key={edition.id}
+                  className={`twogo-card flex flex-col overflow-hidden ${cardBodyBg} text-[#111111]`}
+                >
+                  <div
+                    className="flex items-center justify-between border-b-[2.5px] border-[#111111] px-5 py-3"
+                    style={{
+                      backgroundColor: edition.secondaryColorHex,
+                      color: "#FFFDF5",
+                    }}
+                  >
+                    <span className="font-display text-xl tracking-wide">
+                      {edition.name}
+                    </span>
+                    <span className="border-2 border-[#111111] bg-[#FFE45E] px-2.5 py-0.5 font-mono text-sm font-bold text-[#111111]">
+                      {formatPrice(edition.price)}
+                    </span>
+                  </div>
+
+                  <div
+                    onClick={() => onNavigate({ page: "customise", edition: edition.id })}
+                    className="aspect-[16/10] w-full cursor-pointer overflow-hidden border-b-[2.5px] border-[#111111] bg-[#F5F2EA]"
+                  >
+                    <img
+                      src={edition.heroImagePath}
+                      alt={`${edition.name} — Custom Perfume Mixing Kit`}
+                      className="h-full w-full object-cover object-center transition-transform duration-300 hover:scale-[1.03]"
+                    />
+                  </div>
+
+                  <div className={`flex flex-1 flex-col justify-between p-6 ${cardBodyBg}`}>
+                    <div>
+                      <p className="font-mono text-xs font-bold uppercase text-[#111111]">
+                        {edition.packagingSummary}
+                      </p>
+                      <p className="mt-2 text-sm font-semibold text-[#111111]/85">
+                        Includes 4 vials: {edition.scents.map((s) => s.name).join(" · ")}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#111111] pt-4">
+                      <span className="font-mono text-xs font-bold uppercase text-[#111111]">
+                        {edition.volumeLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate({ page: "customise", edition: edition.id })
+                        }
+                        className={`twogo-btn ${cardActionBg} px-5 py-2.5 font-mono text-xs font-bold uppercase text-[#111111] cursor-pointer`}
+                      >
+                        EXPLORE {edition.name} →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. DISCOVER BOTH SIDES IN 3D — Electric Purple Section matching Image 4 */}
       <section className="border-b-[3px] border-[#111111] bg-[#7026F5] px-4 py-14 sm:px-6 text-[#FFFDF5]">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">

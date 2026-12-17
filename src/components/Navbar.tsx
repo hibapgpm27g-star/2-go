@@ -20,6 +20,7 @@ export function Navbar({
 
   const navLinks: { label: string; route: AppRoute; match: AppRoute["page"][] }[] = [
     { label: "Shop", route: { page: "shop", collection: "all" }, match: ["shop", "product"] },
+    { label: "Customise Your TWO/GO", route: { page: "customise" }, match: ["customise"] },
     { label: "Scent Quiz", route: { page: "quiz" }, match: ["quiz"] },
     { label: "3D Studio", route: { page: "studio" }, match: ["studio"] },
     { label: "About", route: { page: "about" }, match: ["about"] },
@@ -33,7 +34,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 border-b-[3px] border-[#111111] bg-[#D7FF43]">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 lg:gap-6 px-4 py-3 sm:px-6">
         {/* Zone 1: Single-line Wordmark */}
         <button
           type="button"
@@ -44,8 +45,8 @@ export function Navbar({
           <BrandMark variant="header" />
         </button>
 
-        {/* Zone 2: 5 concise single-line text nav links */}
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+        {/* Zone 2: Single-line text nav links */}
+        <nav className="hidden md:flex items-center gap-4 lg:gap-6" aria-label="Primary navigation">
           {navLinks.map((item) => {
             const active = item.match.includes(currentRoute.page);
             return (
@@ -53,7 +54,7 @@ export function Navbar({
                 key={item.label}
                 type="button"
                 onClick={() => handleLink(item.route)}
-                className={`relative py-1 text-sm font-bold uppercase tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`relative py-1 text-xs lg:text-sm font-bold uppercase tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active ? "text-[#7026F5]" : "text-[#111111] hover:text-[#F72585]"
                 }`}
               >

@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
-import { AppRoute, CartItem, OrderRecord } from "./types";
+import {
+  AppRoute,
+  CartItem,
+  CustomEditionId,
+  OrderRecord,
+} from "./types";
 import { getProductById, getProductBySlug } from "./data/products";
+import {
+  buildCustomKitProduct,
+  getCartItemKey,
+  getCustomEditionById,
+  resolveCartProduct,
+} from "./data/customKits";
 import {
   initGa4Script,
   trackAddToCart,
@@ -12,6 +23,7 @@ import { Footer } from "./components/Footer";
 import { CartDrawer } from "./components/CartDrawer";
 import { HomePage } from "./pages/HomePage";
 import { ShopPage } from "./pages/ShopPage";
+import { CustomisePage } from "./pages/CustomisePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { Studio3DPage } from "./pages/Studio3DPage";
 import { QuizPage } from "./pages/QuizPage";
@@ -35,6 +47,8 @@ function routeToHash(route: AppRoute): string {
       return route.collection && route.collection !== "all"
         ? `#/shop/${route.collection}`
         : "#/shop";
+    case "customise":
+      return route.edition ? `#/customise/${route.edition}` : "#/customise";
     case "product":
       return `#/product/${route.slug}`;
     case "studio":
@@ -65,6 +79,12 @@ function parseHashToRoute(hash: string): AppRoute {
     if (arg === "women" || arg === "men") return { page: "shop", collection: arg };
     return { page: "shop", collection: "all" };
   }
+  if (head === "customise") {
+    if (arg === "custom-trailblazer" || arg === "custom-wild-card") {
+      return { page: "customise", edition: arg };
+    }
+    return { page: "customise" };
+  }
   if (head === "product" && arg) return { page: "product", slug: arg };
   if (head === "studio") return { page: "studio", slug: arg };
   if (head === "quiz") return { page: "quiz" };
@@ -84,6 +104,12 @@ function getRoutePageTitle(route: AppRoute): string {
       if (route.collection === "women") return "2/GO — The Her Edit";
       if (route.collection === "men") return "2/GO — The Him Edit";
       return "2/GO — Shop All 8 Capsules";
+    case "customise": {
+      const edition = route.edition ? getCustomEditionById(route.edition) : undefined;
+      return edition
+        ? `2/GO — Customise ${edition.name}`
+        : "2/GO — Customise Your TWO/GO";
+    }
     case "product": {
       const product = getProductBySlug(route.slug);
       return product ? `2/GO — ${product.name}` : "2/GO — Dual Perfume";
@@ -208,13 +234,15 @@ export default function App() {
     if (!product) return;
 
     setCart((prev) => {
-      const existing = prev.find((i) => i.productId === productId);
+      const existing = prev.find((i) => getCartItemKey(i) === productId);
       if (existing) {
         return prev.map((i) =>
-          i.productId === productId ? { ...i, quantity: Math.min(20, i.quantity + qty) } : i
+          getCartItemKey(i) === productId
+            ? { ...i, quantity: Math.min(20, i.quantity + qty) }
+            : i
         );
       }
-      return [...prev, { productId, quantity: qty }];
+      return [...prev, { cartItemKey: productId, productId, quantity: qty }];
     });
 
     trackAddToCart(product, qty);
@@ -223,23 +251,58 @@ export default function App() {
     if (openDrawer) setCartDrawerOpen(true);
   };
 
+  const handleAddCustomKitToCart = (
+    editionId: CustomEditionId,
+    qty = 1,
+    openDrawer = false
+  ) => {
+    const edition = getCustomEditionById(editionId);
+    if (!edition) return;
+    const customProduct = buildCustomKitProduct(edition);
+
+    setCart((prev) => {
+      const existing = prev.find((i) => getCartItemKey(i) === editionId);
+      if (existing) {
+        return prev.map((i) =>
+          getCartItemKey(i) === editionId
+            ? { ...i, quantity: Math.min(20, i.quantity + qty) }
+            : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartItemKey: editionId,
+          productId: editionId,
+          quantity: qty,
+        },
+      ];
+    });
+
+    trackAddToCart(customProduct, qty);
+    triggerToast(`Added ${edition.name} Mixing Kit Box to bag`);
+    if (openDrawer) setCartDrawerOpen(true);
+  };
+
   const handleBuyNow = (productId: string, qty = 1) => {
     handleAddToCart(productId, qty, false);
     navigate({ page: "checkout" });
   };
 
-  const handleUpdateQty = (productId: string, qty: number) => {
+  const handleUpdateQty = (itemKey: string, qty: number) => {
     if (qty <= 0) {
-      handleRemoveItem(productId);
+      handleRemoveItem(itemKey);
       return;
     }
 
     const clampedQty = Math.min(20, qty);
-    const existing = cart.find((item) => item.productId === productId);
-    const product = getProductById(productId);
+    const existing = cart.find((item) => getCartItemKey(item) === itemKey);
+    const product = existing ? resolveCartProduct(existing) : undefined;
 
     setCart((prev) =>
-      prev.map((item) => (item.productId === productId ? { ...item, quantity: clampedQty } : item))
+      prev.map((item) =>
+        getCartItemKey(item) === itemKey ? { ...item, quantity: clampedQty } : item
+      )
     );
 
     if (product && existing) {
@@ -252,10 +315,10 @@ export default function App() {
     }
   };
 
-  const handleRemoveItem = (productId: string) => {
-    const product = getProductById(productId);
-    const existing = cart.find((i) => i.productId === productId);
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  const handleRemoveItem = (itemKey: string) => {
+    const existing = cart.find((i) => getCartItemKey(i) === itemKey);
+    const product = existing ? resolveCartProduct(existing) : undefined;
+    setCart((prev) => prev.filter((item) => getCartItemKey(item) !== itemKey));
 
     if (product && existing) {
       trackRemoveFromCart(product, existing.quantity);
@@ -316,6 +379,14 @@ export default function App() {
             wishlist={wishlist}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={(id, q) => handleAddToCart(id, q)}
+            onNavigate={navigate}
+          />
+        )}
+
+        {route.page === "customise" && (
+          <CustomisePage
+            initialEdition={route.edition}
+            onAddCustomKitToCart={handleAddCustomKitToCart}
             onNavigate={navigate}
           />
         )}

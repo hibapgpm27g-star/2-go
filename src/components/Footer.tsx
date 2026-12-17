@@ -107,6 +107,15 @@ export function Footer({ onNavigate }: FooterProps) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate({ page: "customise" })}
+                  className="hover:text-[#D7FF43] cursor-pointer transition-colors"
+                >
+                  Customise Your TWO/GO
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate({ page: "shop", collection: "women" })}
                   className="hover:text-[#F6CADB] cursor-pointer transition-colors"
                 >

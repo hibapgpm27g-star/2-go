@@ -1,14 +1,15 @@
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { CartItem, AppRoute } from "../types";
-import { formatPrice, getProductById } from "../data/products";
+import { formatPrice } from "../data/products";
+import { getCartItemKey, resolveCartProduct } from "../data/customKits";
 import { ProductBottleArt } from "./ProductBottleArt";
 
 interface CartDrawerProps {
   open: boolean;
   items: CartItem[];
   onClose: () => void;
-  onUpdateQty: (productId: string, qty: number) => void;
-  onRemoveItem: (productId: string) => void;
+  onUpdateQty: (itemKey: string, qty: number) => void;
+  onRemoveItem: (itemKey: string) => void;
   onNavigate: (route: AppRoute) => void;
 }
 
@@ -23,7 +24,7 @@ export function CartDrawer({
   if (!open) return null;
 
   const subtotal = items.reduce((sum, item) => {
-    const product = getProductById(item.productId);
+    const product = resolveCartProduct(item);
     return sum + (product ? product.price * item.quantity : 0);
   }, 0);
 
@@ -65,7 +66,7 @@ export function CartDrawer({
               <ShoppingBag className="h-12 w-12 text-[#111111]/45" />
               <p className="mt-4 font-display text-xl">YOUR BAG IS EMPTY</p>
               <p className="mt-1.5 text-xs font-medium text-[#111111]/80">
-                Explore all eight dual-ended capsules or take the scent quiz to find your match.
+                Explore all eight dual-ended capsules or customise your own TWO/GO mixing kit.
               </p>
               <button
                 type="button"
@@ -81,11 +82,12 @@ export function CartDrawer({
           ) : (
             <ul className="space-y-4">
               {items.map((item) => {
-                const product = getProductById(item.productId);
+                const product = resolveCartProduct(item);
                 if (!product) return null;
+                const itemKey = getCartItemKey(item);
                 return (
                   <li
-                    key={product.id}
+                    key={itemKey}
                     className="flex items-center gap-3.5 border-2 border-[#111111] bg-[#FFFDF5] p-3 shadow-[4px_4px_0px_#111111]"
                   >
                     <div
@@ -96,9 +98,16 @@ export function CartDrawer({
                     </div>
 
                     <div className="min-w-0 flex-1">
+                      {(item.customSelection || product.collection === "custom") && (
+                        <span className="inline-block border border-[#111111] bg-[#D7FF43] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase">
+                          CUSTOM MIX KIT BOX
+                        </span>
+                      )}
                       <p className="font-display text-base truncate">{product.name}</p>
                       <p className="text-[11px] font-bold text-[#7026F5] truncate">
-                        {product.pairingLabel}
+                        {item.customSelection
+                          ? `${item.customSelection.sideAScentName} + ${item.customSelection.sideBScentName}`
+                          : product.pairingLabel}
                       </p>
                       <p className="mt-1 font-mono text-xs font-bold tabular-nums">
                         {formatPrice(product.price * item.quantity)}
@@ -108,7 +117,7 @@ export function CartDrawer({
                     <div className="flex flex-col items-end gap-2">
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(product.id)}
+                        onClick={() => onRemoveItem(itemKey)}
                         aria-label={`Remove ${product.name}`}
                         className="text-[#111111]/70 hover:text-[#F72585] cursor-pointer"
                       >
@@ -118,7 +127,7 @@ export function CartDrawer({
                       <div className="inline-flex items-center border-2 border-[#111111] bg-[#FFFDF5]">
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(product.id, item.quantity - 1)}
+                          onClick={() => onUpdateQty(itemKey, item.quantity - 1)}
                           aria-label="Decrease"
                           className="p-1.5 hover:bg-[#D7FF43] cursor-pointer"
                         >
@@ -129,7 +138,7 @@ export function CartDrawer({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onUpdateQty(product.id, item.quantity + 1)}
+                          onClick={() => onUpdateQty(itemKey, item.quantity + 1)}
                           aria-label="Increase"
                           className="p-1.5 hover:bg-[#D7FF43] cursor-pointer"
                         >

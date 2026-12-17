@@ -82,12 +82,19 @@ export function OrderConfirmationPage({ order, onNavigate }: OrderConfirmationPa
             </div>
 
             <ul className="divide-y-2 divide-[#111111]/15 text-sm">
-              {order.items.map((entry) => (
-                <li key={entry.product.id} className="flex justify-between py-2.5">
+              {order.items.map((entry, idx) => (
+                <li
+                  key={`${entry.product.id}-${entry.customSelection ? `${entry.customSelection.sideAScentId}-${entry.customSelection.sideBScentId}` : idx}`}
+                  className="flex justify-between py-2.5"
+                >
                   <div>
                     <span className="font-bold">{entry.product.name}</span>{" "}
                     <span className="text-xs text-[#111111]/70">× {entry.quantity}</span>
-                    <p className="text-xs font-semibold text-[#7026F5]">{entry.product.pairingLabel}</p>
+                    <p className="text-xs font-semibold text-[#7026F5]">
+                      {entry.customSelection
+                        ? `Selected Mix: ${entry.customSelection.sideAScentName} (Side A) + ${entry.customSelection.sideBScentName} (Side B)`
+                        : entry.product.pairingLabel}
+                    </p>
                   </div>
                   <span className="font-mono font-bold tabular-nums">
                     {formatPrice(entry.product.price * entry.quantity)}

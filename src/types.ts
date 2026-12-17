@@ -1,5 +1,57 @@
 export type CollectionType = "women" | "men";
 
+export type CustomEditionId = "custom-trailblazer" | "custom-wild-card";
+
+export interface CustomScentOption {
+  id: string;
+  vialNumber: string;
+  name: string;
+  vibeLabel: string;
+  description: string;
+  accordProfile: string[];
+  mood: string;
+  colorHex: string;
+  textColorHex: string;
+  mistTintHex: string;
+}
+
+export interface CustomKitEdition {
+  id: CustomEditionId;
+  slug: string;
+  indexLabel: string;
+  name: string;
+  subtitle: string;
+  tagline: string;
+  description: string;
+  packagingSummary: string;
+  price: number;
+  volumeLabel: string;
+  primaryColorHex: string;
+  secondaryColorHex: string;
+  accentColorHex: string;
+  logoColor: "#111111" | "#FFFDF5";
+  cardGradientCss: string;
+  heroImagePath: string;
+  galleryImages: {
+    src: string;
+    label: string;
+    alt: string;
+  }[];
+  scents: CustomScentOption[];
+  defaultSideAId: string;
+  defaultSideBId: string;
+}
+
+export interface CustomKitSelection {
+  editionId: CustomEditionId;
+  sideAScentId: string;
+  sideBScentId: string;
+  sideAScentName: string;
+  sideBScentName: string;
+  sideAColorHex: string;
+  sideBColorHex: string;
+}
+
 export type FragranceFamily =
   | "Citrus"
   | "Fruity"
@@ -25,8 +77,8 @@ export interface Product {
   indexLabel: string;
   slug: string;
   name: string;
-  collection: CollectionType;
-  fragranceFamily: FragranceFamily;
+  collection: CollectionType | "custom";
+  fragranceFamily: FragranceFamily | "Custom Blend";
   pairingLabel: string;
   price: number;
   volumeLabel: string;
@@ -60,8 +112,10 @@ export interface Product {
 }
 
 export interface CartItem {
+  cartItemKey?: string;
   productId: string;
   quantity: number;
+  customSelection?: CustomKitSelection;
 }
 
 export interface CustomerInfo {
@@ -87,6 +141,7 @@ export interface OrderRecord {
   items: {
     product: Product;
     quantity: number;
+    customSelection?: CustomKitSelection;
   }[];
   customer: CustomerInfo;
   address: DeliveryAddress;
@@ -106,6 +161,7 @@ export interface OrderRecord {
 export type AppRoute =
   | { page: "home" }
   | { page: "shop"; collection?: CollectionType | "all" }
+  | { page: "customise"; edition?: CustomEditionId }
   | { page: "product"; slug: string }
   | { page: "studio"; slug?: string }
   | { page: "quiz" }

@@ -94,11 +94,18 @@ export function initGa4Script(measurementId?: string): void {
 }
 
 export function toGa4Item(product: Product, quantity = 1): Record<string, unknown> {
+  const category =
+    product.collection === "custom"
+      ? "Customise Your TWO/GO"
+      : product.collection === "women"
+      ? "The Her Edit"
+      : "The Him Edit";
+
   return {
     item_id: product.id,
     item_name: product.name,
     item_brand: "2/GO",
-    item_category: product.collection === "women" ? "The Her Edit" : "The Him Edit",
+    item_category: category,
     item_category2: product.fragranceFamily,
     item_variant: product.pairingLabel,
     price: product.price,

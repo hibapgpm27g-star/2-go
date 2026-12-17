@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2 } from "lucide-react";
 import { AppRoute, CartItem } from "../types";
-import { formatPrice, getProductById } from "../data/products";
+import { formatPrice } from "../data/products";
+import { getCartItemKey, resolveCartProduct } from "../data/customKits";
 import { ProductBottleArt } from "../components/ProductBottleArt";
 import { toGa4Item, trackEvent } from "../utils/analytics";
 
@@ -9,8 +10,8 @@ interface CartPageProps {
   items: CartItem[];
   discountCode: string | null;
   onApplyDiscount: (code: string | null) => void;
-  onUpdateQty: (productId: string, qty: number) => void;
-  onRemoveItem: (productId: string) => void;
+  onUpdateQty: (itemKey: string, qty: number) => void;
+  onRemoveItem: (itemKey: string) => void;
   onNavigate: (route: AppRoute) => void;
 }
 
@@ -21,7 +22,7 @@ export const PROMO_CODES: Record<string, number> = {
 
 export function calculateTotals(items: CartItem[], discountCode: string | null) {
   const subtotal = items.reduce((sum, item) => {
-    const product = getProductById(item.productId);
+    const product = resolveCartProduct(item);
     return sum + (product ? product.price * item.quantity : 0);
   }, 0);
 
@@ -55,7 +56,7 @@ export function CartPage({
 
     const gaItems = items
       .map((item) => {
-        const p = getProductById(item.productId);
+        const p = resolveCartProduct(item);
         return p ? toGa4Item(p, item.quantity) : null;
       })
       .filter((x): x is Record<string, unknown> => x !== null);
@@ -131,15 +132,23 @@ export function CartPage({
             {/* Items Column */}
             <div className="lg:col-span-8 space-y-4">
               {items.map((item) => {
-                const product = getProductById(item.productId);
+                const product = resolveCartProduct(item);
                 if (!product) return null;
+                const itemKey = getCartItemKey(item);
+                const itemRoute: AppRoute =
+                  item.customSelection
+                    ? { page: "customise", edition: item.customSelection.editionId }
+                    : product.collection === "custom"
+                    ? { page: "customise", edition: product.id as "custom-trailblazer" | "custom-wild-card" }
+                    : { page: "product", slug: product.slug };
+
                 return (
                   <div
-                    key={product.id}
+                    key={itemKey}
                     className="twogo-card flex flex-col sm:flex-row items-start sm:items-center gap-5 bg-[#FFFDF5] p-5"
                   >
                     <div
-                      onClick={() => onNavigate({ page: "product", slug: product.slug })}
+                      onClick={() => onNavigate(itemRoute)}
                       className="flex h-32 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-2 border-[#111111]"
                       style={{ background: product.cardGradientCss }}
                     >
@@ -152,12 +161,21 @@ export function CartPage({
                       </p>
                       <button
                         type="button"
-                        onClick={() => onNavigate({ page: "product", slug: product.slug })}
-                        className="mt-0.5 font-display text-2xl text-[#111111] hover:text-[#7026F5] cursor-pointer"
+                        onClick={() => onNavigate(itemRoute)}
+                        className="mt-0.5 font-display text-2xl text-[#111111] hover:text-[#7026F5] cursor-pointer text-left"
                       >
                         {product.name}
                       </button>
-                      <p className="text-sm font-bold text-[#7026F5]">{product.pairingLabel}</p>
+                      <p className="text-sm font-bold text-[#7026F5]">
+                        {item.customSelection
+                          ? `Selected Mix: ${item.customSelection.sideAScentName} (Side A) + ${item.customSelection.sideBScentName} (Side B)`
+                          : product.pairingLabel}
+                      </p>
+                      {(item.customSelection || product.collection === "custom") && (
+                        <p className="mt-0.5 font-mono text-[11px] font-bold text-[#111111]/70">
+                          Complete Mixing Kit Box: 20 ml bottle + 4 scent vials + atomizer
+                        </p>
+                      )}
                       <p className="mt-1 font-mono text-sm font-bold tabular-nums text-[#111111]/80">
                         {formatPrice(product.price)} each
                       </p>
@@ -172,7 +190,7 @@ export function CartPage({
                         <div className="inline-flex items-center border-2 border-[#111111] bg-[#FFFDF5]">
                           <button
                             type="button"
-                            onClick={() => onUpdateQty(product.id, item.quantity - 1)}
+                            onClick={() => onUpdateQty(itemKey, item.quantity - 1)}
                             aria-label="Decrease quantity"
                             className="p-2 hover:bg-[#D7FF43] cursor-pointer"
                           >
@@ -183,7 +201,7 @@ export function CartPage({
                           </span>
                           <button
                             type="button"
-                            onClick={() => onUpdateQty(product.id, item.quantity + 1)}
+                            onClick={() => onUpdateQty(itemKey, item.quantity + 1)}
                             aria-label="Increase quantity"
                             className="p-2 hover:bg-[#D7FF43] cursor-pointer"
                           >
@@ -193,7 +211,7 @@ export function CartPage({
 
                         <button
                           type="button"
-                          onClick={() => onRemoveItem(product.id)}
+                          onClick={() => onRemoveItem(itemKey)}
                           aria-label={`Remove ${product.name}`}
                           className="flex h-9 w-9 items-center justify-center border-2 border-[#111111] bg-white text-[#111111] hover:bg-[#F72585] hover:text-white cursor-pointer"
                         >
