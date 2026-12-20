@@ -28,6 +28,47 @@ const CAPSULE_IMAGE_BY_ID: Record<string, string> = {
 const SWIPE_THRESHOLD_PX = 38;
 const TAP_MAX_MOVE_PX = 8;
 
+function SwipeArcCue({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none flex flex-col items-center select-none ${className}`}
+    >
+      <span className="border-[1.5px] border-[#111111] bg-[#FFFDF5] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#111111] shadow-[2px_2px_0px_#111111]">
+        SWIPE
+      </span>
+      <svg
+        width="118"
+        height="22"
+        viewBox="0 0 118 22"
+        fill="none"
+        className="-mt-0.5"
+      >
+        <path
+          d="M10 18 C 34 2, 84 2, 108 18"
+          stroke="#111111"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M17 19 L9 18.5 L12 11"
+          stroke="#111111"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M101 19 L109 18.5 L106 11"
+          stroke="#111111"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
 function formatCounter(index: number, total: number): string {
   return `${String(index + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`;
 }
@@ -307,6 +348,9 @@ export function ContrastSplitEditorial({ onNavigate }: ContrastSplitEditorialPro
 
           {/* CENTRE: LAYERED 3-BOTTLE SWIPEABLE CAROUSEL (NO ARROWS) */}
           <div className="col-span-4 flex flex-col items-center justify-center">
+            {/* Compact curved-arrow SWIPE cue above the product */}
+            <SwipeArcCue className="relative z-30 -mb-2" />
+
             <div className="relative flex w-full items-center justify-center h-[395px] xl:h-[440px]">
               {/* Callout: SIDE A -> DISCOVER MODE */}
               <div className="pointer-events-none absolute -left-2 xl:left-0 top-[2%] z-30 flex items-start gap-1">
@@ -461,11 +505,6 @@ export function ContrastSplitEditorial({ onNavigate }: ContrastSplitEditorialPro
               <span>BUY THIS 2/GO – {formatPrice(activeProduct.price)}</span>
               <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
-
-            {/* Explorer Swipe Cue */}
-            <p className="relative z-30 mt-2.5 border-[1.5px] border-[#111111] bg-[#FFFDF5]/95 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#111111] whitespace-nowrap">
-              SWIPE TO DISCOVER YOUR NEXT VIBE →
-            </p>
           </div>
 
           {/* RIGHT: UNLEASH MODE CARD */}
@@ -559,6 +598,8 @@ export function ContrastSplitEditorial({ onNavigate }: ContrastSplitEditorialPro
             </div>
           </div>
 
+          <SwipeArcCue className="relative z-30 -mb-1" />
+
           {/* 3-Bottle Depth Stage */}
           <div
             role="region"
@@ -630,10 +671,6 @@ export function ContrastSplitEditorial({ onNavigate }: ContrastSplitEditorialPro
             <span>BUY THIS 2/GO – {formatPrice(activeProduct.price)}</span>
             <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
-
-          <p className="mt-2 border-[1.5px] border-[#111111] bg-[#FFFDF5]/95 px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#111111] whitespace-nowrap">
-            SWIPE TO DISCOVER YOUR NEXT VIBE →
-          </p>
         </div>
 
         {/* BOTTOM: UNLEASH MODE */}
