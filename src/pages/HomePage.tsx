@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ArrowUpRight, Compass, Heart, Sparkles } from "lucide-react";
+import { Heart, Sparkles } from "lucide-react";
 import { PRODUCTS, formatPrice } from "../data/products";
 import { CUSTOM_KIT_EDITIONS } from "../data/customKits";
 import { AppRoute } from "../types";
 import { ProductBottleArt } from "../components/ProductBottleArt";
 import { Bottle3DViewer } from "../components/Bottle3DViewer";
 import { HeroBoomerangShowcase } from "../components/HeroBoomerangShowcase";
+import { ContrastSplitEditorial } from "../components/ContrastSplitEditorial";
 import { toGa4Item, trackEvent } from "../utils/analytics";
 
 interface HomePageProps {
@@ -196,45 +197,8 @@ export function HomePage({
         </div>
       </section>
 
-      {/* 2. BRAND CONCEPT BLOCK — Warm Sunburst-Peach-Lilac Backdrop + Sharp Neon Lime Offset Card */}
-      <section className="border-b-[3px] border-[#111111] bg-[linear-gradient(135deg,#FFE45E_0%,#FF9EBB_52%,#D8B4FE_100%)] px-4 py-12 sm:px-6 lg:py-16">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <p className="font-mono text-xs font-bold uppercase tracking-widest text-[#111111]/85">
-              01 / TWO SIDES. ZERO COMPROMISE.
-            </p>
-            <h2 className="mt-3 font-display text-4xl sm:text-5xl lg:text-6xl leading-[0.98] text-[#111111]">
-              A LITTLE <span className="text-[#7026F5]">CONTRAST</span> LOOKS GOOD ON YOU.
-            </h2>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="twogo-card bg-[#D7FF43] p-7 sm:p-9">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex h-10 w-10 items-center justify-center border-2 border-[#111111] bg-[#FFFDF5]">
-                  <Compass className="h-5 w-5 text-[#111111]" />
-                </div>
-                <p className="font-mono text-xs font-bold uppercase tracking-wider text-right text-[#111111]">
-                  ONE CAPSULE. <br /> TWO DIRECTIONS.
-                </p>
-              </div>
-
-              <p className="mt-6 text-base sm:text-lg font-semibold leading-relaxed text-[#111111]">
-                Meet the bottle that refuses to pick a side. 2/GO pairs two independent fragrance ends in one bright, pocket-sized capsule — so your scent can move with you.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => onNavigate({ page: "about" })}
-                className="twogo-btn-pink mt-7 inline-flex items-center gap-3 bg-[#111111] px-6 py-3.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-[#FFFDF5] cursor-pointer"
-              >
-                <span>MEET 2/GO</span>
-                <ArrowUpRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 2. BRAND CONCEPT BLOCK — Photographic Discover Mode vs Unleash Mode Split-Screen */}
+      <ContrastSplitEditorial onNavigate={onNavigate} />
 
       {/* 3. MEET YOUR OTHER SIDE — Cool Pastel/Gradient Product Grid */}
       <section className="border-b-[3px] border-[#111111] bg-[linear-gradient(160deg,#E0F2FE_0%,#E9D5FF_52%,#FCE7F3_100%)] px-4 py-14 sm:px-6">
